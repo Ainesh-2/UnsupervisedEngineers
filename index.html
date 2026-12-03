@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unsupervised Engineers</title>
+  <meta name="description" content="Unsupervised Engineers: a YouTube channel. Trained on our own mistakes." />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Cpath d='M16 4 28 16 16 28 4 16Z' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden; font-family: Inter, system-ui, sans-serif; }
+    iframe.view { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; opacity: 0; visibility: hidden; transition: opacity 600ms cubic-bezier(.22,1,.36,1), visibility 0s 600ms; }
+    iframe.view.on { opacity: 1; visibility: visible; transition: opacity 600ms cubic-bezier(.22,1,.36,1); }
+    button, a.btn { white-space: nowrap; font: 400 11px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.75); background: rgba(0,0,0,.85); border: 1px solid rgba(255,255,255,.15); border-radius: 4px; padding: 10px 12px; cursor: pointer; text-decoration: none; transition: color .2s, border-color .2s, background-color .2s; }
+    button:hover, a.btn:hover { color: #fff; border-color: rgba(255,255,255,.45); }
+    :focus-visible { outline: 1px solid #fff; outline-offset: 3px; }
+    #bar { position: fixed; inset: 0 0 auto 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 18px 28px; pointer-events: none; transition: opacity .3s; }
+    #bar > * { pointer-events: auto; }
+    #bar.hide { opacity: 0; } #bar.hide > *, #bar.hide button { pointer-events: none; visibility: hidden; }
+    #brand { border: 0; padding: 10px 8px; margin-left: -8px; letter-spacing: .24em; color: rgba(255,255,255,.5); }
+    #bar div { display: flex; gap: 8px; }
+    #panel { position: fixed; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 76px 20px 28px; pointer-events: none; opacity: 0; visibility: hidden; transform: scale(.985); transition: opacity .6s, transform .9s cubic-bezier(.16,1,.3,1), visibility 0s .6s; }
+    #panel.on { opacity: 1; visibility: visible; transform: none; transition: opacity .6s .25s, transform .9s cubic-bezier(.16,1,.3,1) .25s; }
+    #panel.on > * { pointer-events: auto; }
+    #frame { position: relative; width: min(880px, 100%, calc((100vh - 260px) * 16 / 9)); min-width: min(280px, 100%); aspect-ratio: 16/9; border: 1px solid rgba(255,255,255,.14); background: #050506 center/cover; overflow: hidden; padding: 0; border-radius: 3px; }
+    #frame:empty { display: none; }
+    #frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    #frame img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.15) brightness(.85); transition: filter .48s; }
+    #frame:hover img { filter: none; }
+    #frame .play { position: absolute; inset: 0; width: 100%; background: none; border: 0; color: #fff; letter-spacing: .24em; }
+    #frame .play span { background: rgba(0,0,0,.78); border: 1px solid rgba(255,255,255,.35); border-radius: 99px; padding: 14px 22px; transition: background .2s, color .2s; }
+    #frame .play:hover span { background: #fff; color: #000; }
+    #title { margin: 0; font: 500 15px/1.4 'JetBrains Mono', monospace; letter-spacing: .2em; text-transform: uppercase; text-align: center; overflow-wrap: anywhere; }
+    #acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    @media (max-width: 639px) { #bar { padding: 12px 16px; } #brand span { display: none; } #brand::before { content: 'UE'; } #bar button { font-size: 10px; letter-spacing: .1em; } }
+    @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
+  </style>
+</head>
+<body>
+  <iframe class="view on" id="v-intro" src="pages/intro.html" title="Domino intro" allow="autoplay"></iframe>
+  <iframe class="view" id="v-portals" src="pages/portals.html" title="Portals" allow="autoplay"></iframe>
+  <iframe class="view" id="v-crew" src="pages/crew.html" title="Crew bay" allow="autoplay"></iframe>
+  <iframe class="view" id="v-lab" src="pages/lab.html" title="The lab" allow="autoplay"></iframe>
+
+  <section id="panel" aria-live="polite">
+    <div id="frame"></div>
+    <h2 id="title"></h2>
+    <div id="acts"></div>
+  </section>
+
+  <header id="bar">
+    <button id="brand" title="Back to the portals"><span>Unsupervised Engineers</span></button>
+    <div>
+      <button id="sound">Sound: on</button>
+      <button id="nav">Skip intro</button>
+    </div>
+  </header>
+
+  <script src="config.js"></script>
+  <script>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const views = { intro: $('v-intro'), portals: $('v-portals'), crew: $('v-crew'), lab: $('v-lab') };
+    const KEYS = { 'ue-intro': 'intro', 'ue-portals': 'portals', 'ue-crew': 'crew', 'ue-lab': 'lab' };
+    let current = 'intro', muted = false, portalsReady = false, wantPortals = false;
+    const send = (v, type, extra) => views[v].contentWindow.postMessage({ source: 'ue-shell', type, ...extra }, '*');
+
+    function show(name) {
+      if (current !== name) send(current, 'pause');
+      current = name;
+      for (const k in views) views[k].classList.toggle('on', k === name);
+      $('bar').classList.remove('hide');
+      $('nav').textContent = name === 'intro' ? 'Skip intro' : (name === 'crew' || name === 'lab') ? 'Portals' : 'Replay intro';
+      views[name].contentWindow.focus();
+    }
+    function toPortals() {
+      hidePanel();
+      if (!portalsReady) { wantPortals = true; return; }
+      wantPortals = false;
+      show('portals');
+      send('portals', 'mute', { muted });
+      send('portals', 'start');
+    }
+    function toIntro() { hidePanel(); show('intro'); send('intro', 'replay'); }
+
+    function hidePanel() { $('panel').classList.remove('on'); $('frame').textContent = ''; }
+    function button(text, fn) { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; return b; }
+    function link(text, href) { const a = document.createElement('a'); a.className = 'btn'; a.textContent = text; a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
+    function showVideo(p) {
+      const id = (p.url.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/) || [])[1];
+      $('title').textContent = p.title;
+      const frame = $('frame'), acts = $('acts');
+      frame.textContent = ''; acts.textContent = '';
+      if (id) {
+        const img = new Image(); img.alt = ''; img.src = p.thumb ? 'assets/thumbs/' + p.thumb : `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+        const play = button('', () => {
+          const f = document.createElement('iframe');
+          f.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
+          f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.title = p.title;
+          f.referrerPolicy = 'strict-origin-when-cross-origin';
+          frame.replaceChildren(f);
+        });
+        play.className = 'play'; play.setAttribute('aria-label', 'Play ' + p.title); play.innerHTML = '<span>Play</span>';
+        frame.append(img, play);
+        acts.append(link('Open on YouTube', p.url));
+      }
+      if (UE.channelUrl) acts.append(link('Visit the channel', UE.channelUrl));
+      acts.append(button('Back to portals', toPortals));
+      $('panel').classList.add('on');
+    }
+
+    function setMuted(m) {
+      muted = m;
+      $('sound').textContent = 'Sound: ' + (m ? 'off' : 'on');
+      for (const k in views) send(k, 'mute', { muted });
+    }
+    $('sound').onclick = () => { setMuted(!muted); views[current].contentWindow.focus(); };
+    $('nav').onclick = () => (current === 'portals' ? toIntro() : toPortals());
+    $('brand').onclick = () => { if (current !== 'intro') toPortals(); };
+    addEventListener('keydown', (e) => {
+      if (e.code === 'KeyM') setMuted(!muted);
+      if (e.code === 'Escape' && current !== 'intro') toPortals();
+    });
+
+    addEventListener('message', (e) => {
+      const m = e.data, from = m && KEYS[m.source];
+      if (!from || e.source !== views[from].contentWindow) return;
+      if (from === 'portals' && m.type === 'ready') { portalsReady = true; if (wantPortals) toPortals(); }
+      if (m.type === 'toggle-mute') setMuted(!muted);
+      if (from !== current) return;
+      if (from === 'intro' && m.type === 'done') toPortals();
+      if (from === 'crew' && m.type === 'blackout') $('bar').classList.toggle('hide', m.on);
+      if ((from === 'crew' || from === 'lab') && m.type === 'exit') toPortals();
+      if (from === 'portals' && m.type === 'stage') {
+        if (m.stage !== 'ARRIVAL') return hidePanel();
+        const p = UE.portals[m.id - 1];
+        if (p.type !== 'video') { show(p.type); send(p.type, 'mute', { muted }); send(p.type, 'enter'); }
+        else showVideo(p);
+      }
+    });
+    // portals.html may already have announced itself before this listener existed
+    views.portals.addEventListener('load', () => { portalsReady = true; if (wantPortals) toPortals(); });
+  })();
+  </script>
+</body>
+</html>

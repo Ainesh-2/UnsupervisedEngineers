@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unsupervised Engineers — Crew Bay</title>
+  <link rel="stylesheet" href="../vendor/tailwind.css" />
+  <script src="../config.js"></script>
+  <script>if(parent!==window)document.documentElement.classList.add("embed")</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@700&family=Bebas+Neue&family=Inter:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-room: #060607;
+      --bg-blackout: #000000;
+      --silver: #d9d9d5;
+      --ink: #efeff1;
+      --ink-muted: rgba(239, 239, 241, 0.48);
+      --ink-faint: rgba(239, 239, 241, 0.24);
+      --hairline: rgba(255, 255, 255, 0.12);
+      --hairline-bright: rgba(255, 255, 255, 0.36);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-room);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      user-select: none;
+      transition: background-color 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.is-blackout {
+      background-color: var(--bg-blackout);
+    }
+
+    .font-mono-tech {
+      font-family: 'Space Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    .font-poster {
+      font-family: 'Bebas Neue', 'Antonio', Impact, sans-serif;
+    }
+
+    /* =========================================================================
+       VIEW 1: PROFILE TAB (MATTE OBSIDIAN ROOM + 5 CIRCLES)
+    ========================================================================= */
+    #room-header,
+    #profile-stage {
+      transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.is-blackout #room-header,
+    body.is-blackout #profile-stage {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.985);
+    }
+
+    .quiet-btn {
+      background: transparent;
+      border: 1px solid var(--hairline);
+      color: var(--ink-muted);
+      transition: border-color 220ms ease, color 220ms ease, background-color 220ms ease;
+      cursor: pointer;
+    }
+    .quiet-btn:hover {
+      border-color: var(--hairline-bright);
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.035);
+    }
+
+    .member-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      outline: none;
+    }
+
+    .circle-trigger {
+      position: relative;
+      width: 132px;
+      height: 132px;
+      border-radius: 9999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: radial-gradient(circle at 50% 35%, #16161a 0%, #09090b 75%, #050506 100%);
+      cursor: pointer;
+      transition:
+        transform 480ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 420ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 480ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    @media (max-width: 767px) {
+      .circle-trigger {
+        width: 100px;
+        height: 100px;
+      }
+    }
+
+    /* Gentle -4px lift + B&W-to-color bloom on circles ONLY */
+    .circle-trigger:hover,
+    .circle-trigger:focus-visible {
+      transform: translateY(-4px);
+      border-color: rgba(255, 255, 255, 0.45);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.1);
+    }
+
+    .circle-trigger.is-dragover {
+      border-color: rgba(255, 255, 255, 0.9);
+      transform: translateY(-4px) scale(1.04);
+    }
+
+    .circle-media {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 22%;
+      display: block;
+      filter: grayscale(100%) contrast(1.18) brightness(0.9);
+      transition: filter 480ms cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .circle-trigger:hover .circle-media,
+    .circle-trigger:focus-visible .circle-media {
+      filter: grayscale(0%) contrast(1.04) brightness(1.0);
+      transform: scale(1.03);
+    }
+
+    .load-caption {
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      color: rgba(239, 239, 241, 0.0);
+      transition: color 240ms ease;
+      cursor: pointer;
+    }
+    .member-slot:hover .load-caption,
+    .member-slot:focus-within .load-caption {
+      color: rgba(239, 239, 241, 0.45);
+    }
+    .load-caption:hover {
+      color: #ffffff !important;
+    }
+
+    /* =========================================================================
+       VIEW 2: THE 3-LAYER 'WEREWOLF BY NIGHT' 35MM BLACKOUT STAGE
+    ========================================================================= */
+    #blackout-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background-color: #000000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 300ms ease;
+      overflow: hidden;
+    }
+
+    body.is-blackout #blackout-stage {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Background Atmosphere Canvas (Dust Motes + 1px Audio Whisper Wave) */
+    #atmosphere-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    /* Procedural 35mm Silver-Gelatin Film Grain Canvas Overlay (~0.045 opacity) */
+    #grain-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 45;
+      pointer-events: none;
+      opacity: 0.045;
+      mix-blend-mode: screen;
+    }
+
+    /* Crossfade wrapper when switching members */
+    #stage-layers {
+      position: absolute;
+      inset: 0;
+      transition: opacity 180ms ease;
+    }
+    #stage-layers.is-switching {
+      opacity: 0;
+    }
+
+    /* LAYER 1 (z-index: 10) — MASSIVE ULTRA-TALL CONDENSED NAME BEHIND FACE */
+    #layer-name-wrap {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(1.015);
+      transition: opacity 850ms cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 950ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #layer-name-wrap.is-revealed {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    #poster-name {
+      font-family: 'Bebas Neue', 'Antonio', Impact, sans-serif;
+      font-weight: 700;
+      color: var(--silver);
+      text-transform: uppercase;
+      line-height: 0.78;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      text-align: center;
+      transform-origin: center center;
+      text-shadow: 0 0 28px rgba(255, 255, 255, 0.08), 0 0 4px rgba(255, 255, 255, 0.05);
+      user-select: none;
+      will-change: transform;
+    }
+
+    /* LAYER 2 (z-index: 20) — PASSIVE B&W PORTRAIT / SMALL VIDEO IN FRONT OF NAME */
+    #layer-portrait-wrap {
+      position: absolute;
+      left: 3%;
+      bottom: 0;
+      height: 87vh;
+      max-width: 54vw;
+      z-index: 20;
+      display: flex;
+      align-items: flex-end;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(1.035);
+      transform-origin: bottom left;
+      transition: opacity 1050ms cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 1050ms cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: transform, opacity;
+    }
+
+    @media (max-width: 767px) {
+      #layer-portrait-wrap {
+        left: 0;
+        height: 62vh;
+        max-width: 78vw;
+      }
+    }
+
+    #layer-portrait-wrap.is-revealed {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    #portrait-frame {
+      position: relative;
+      height: 100%;
+      width: auto;
+      display: flex;
+      align-items: flex-end;
+    }
+
+    /* STRICTLY PASSIVE HIGH-CONTRAST B&W — Never turns colorful on hover */
+    .blackout-media {
+      height: 100%;
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+      object-position: bottom left;
+      display: block;
+      filter: grayscale(100%) contrast(1.24) brightness(0.92) drop-shadow(12px 0 28px rgba(0, 0, 0, 0.85));
+      pointer-events: none;
+    }
+
+    /* Layer Mode: STUDIO MATTE (soft head/shoulders portrait mask for rectangular photos) */
+    #portrait-frame.mode-matte .blackout-media {
+      object-fit: cover;
+      object-position: center 20%;
+      width: min(44vw, 500px);
+      height: 82vh;
+      -webkit-mask-image: radial-gradient(ellipse 46% 52% at 48% 46%, #000 56%, rgba(0, 0, 0, 0.75) 72%, transparent 96%);
+      mask-image: radial-gradient(ellipse 46% 52% at 48% 46%, #000 56%, rgba(0, 0, 0, 0.75) 72%, transparent 96%);
+    }
+
+    /* Layer Mode: DARK KEY (luminance blend for dark-background photos/videos) */
+    #portrait-frame.mode-darkkey .blackout-media {
+      mix-blend-mode: lighten;
+      filter: grayscale(100%) contrast(1.45) brightness(0.88);
+    }
+
+    /* LAYER 3 (z-index: 30) — SLOW DELIBERATE STAGGERED SOCIALS BESIDE FACE, IN FRONT OF NAME */
+    #layer-socials-wrap {
+      position: absolute;
+      right: 8%;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 30;
+      width: 290px;
+      max-width: 82vw;
+      pointer-events: auto;
+    }
+
+    @media (max-width: 767px) {
+      #layer-socials-wrap {
+        right: 5%;
+        top: auto;
+        bottom: 72px;
+        transform: none;
+        width: 240px;
+      }
+    }
+
+    .social-rail {
+      position: relative;
+      border-left: 1px solid rgba(255, 255, 255, 0.16);
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .social-plate {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 15px;
+      background: rgba(6, 6, 7, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 3px;
+      opacity: 0;
+      transform: translate3d(0, -34px, 0);
+      transition:
+        opacity 760ms cubic-bezier(0.16, 1, 0.3, 1),
+        transform 760ms cubic-bezier(0.16, 1, 0.3, 1),
+        border-color 220ms ease,
+        background-color 220ms ease;
+      cursor: pointer;
+      will-change: transform, opacity;
+    }
+
+    /* Weighted descent with 2px damped overshoot */
+    .social-plate.is-dropping {
+      opacity: 1;
+      transform: translate3d(0, 2px, 0);
+    }
+
+    /* Seated state with crisp +4px hover micro-shift */
+    .social-plate.is-settled {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+      transition:
+        opacity 200ms ease,
+        transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 200ms ease,
+        background-color 200ms ease;
+    }
+
+    .social-plate.is-settled:hover {
+      transform: translate3d(4px, 0, 0);
+      border-color: rgba(255, 255, 255, 0.42);
+      background: rgba(12, 12, 14, 0.92);
+    }
+
+    .social-plate::before {
+      content: '';
+      position: absolute;
+      left: -17px;
+      top: 50%;
+      width: 8px;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.25);
+      transition: background-color 200ms ease, width 200ms ease;
+    }
+    .social-plate.is-settled:hover::before {
+      background: rgba(255, 255, 255, 0.85);
+      width: 11px;
+    }
+
+    /* Quiet Stage Controls (z-index: 40) */
+    .stage-chrome {
+      position: absolute;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px 28px;
+      pointer-events: none;
+    }
+
+    @media (max-width: 639px) {
+      .stage-chrome {
+        padding: 16px 18px;
+      }
+    }
+
+    .chrome-btn {
+      pointer-events: auto;
+      background: rgba(6, 6, 7, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: rgba(239, 239, 241, 0.62);
+      transition: color 200ms ease, border-color 200ms ease, background-color 200ms ease;
+      cursor: pointer;
+    }
+    .chrome-btn:hover {
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.42);
+      background: rgba(16, 16, 18, 0.9);
+    }
+
+    #toast-notice {
+      position: fixed;
+      bottom: 58px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 240ms ease, transform 240ms ease;
+    }
+    #toast-notice.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .load-caption, #stage-upload-btn, #layer-mode-btn { display: none; }
+    .embed #room-header > *:first-child, .embed #mute-btn { visibility: hidden; }
+    #mute-btn { display: inline-block; } .embed #mute-btn { display: none; }
+    .embed #room-header { padding-top: 76px; }
+    @media (max-width: 767px) { #layer-portrait-wrap { bottom: 37vh; height: 48vh; max-width: 92vw; } #portrait-frame.mode-matte .blackout-media { width: 72vw; height: 46vh; } #circles-row { display: grid; grid-template-columns: repeat(2, auto); gap: 32px 40px; } }
+  </style>
+</head>
+<body class="flex flex-col justify-between">
+
+  <!-- Hidden File Input for Photo Cutout or Small Video Clip -->
+  <input id="media-input" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" class="hidden" />
+
+  <!-- Subtle Toast Notice -->
+  <div id="toast-notice" class="px-3.5 py-1.5 rounded border border-white/20 bg-black/90 font-mono-tech text-[10px] tracking-[0.2em] text-white/85 uppercase">
+    MEDIA BOUND
+  </div>
+
+  <!-- =========================================================================
+       VIEW 1: MINIMAL TOP HEADER
+  ========================================================================= -->
+  <header id="room-header" class="relative z-10 flex items-center justify-between px-6 sm:px-10 py-6">
+    <div class="font-mono-tech text-[11px] sm:text-xs tracking-[0.26em] text-[#EFEFF1] uppercase">
+      UNSUPERVISED ENGINEERS
+    </div>
+
+    <div class="flex items-center gap-4">
+      <span class="font-mono-tech text-[10px] sm:text-[11px] tracking-[0.22em] text-white/35 uppercase">
+        CREW // 04
+      </span>
+      <button id="mute-btn" type="button"
+        class="quiet-btn rounded-full px-3 py-1 font-mono-tech text-[10px] tracking-[0.18em] uppercase"
+        title="Mute / Unmute Audio (Key: M)">
+        AUDIO: ON
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       VIEW 1: PROFILE TAB (5 CIRCULAR PROFILES)
+  ========================================================================= -->
+  <main id="profile-stage" class="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center px-6 pb-10">
+    <div id="circles-row" class="flex flex-wrap items-center justify-center gap-8 sm:gap-10 md:gap-12 max-w-5xl">
+      <!-- Populated via JS -->
+    </div>
+
+    <p class="order-first mb-14 font-mono-tech text-[9px] sm:text-[10px] tracking-[0.24em] text-white/25 uppercase text-center">
+      SELECT A PROFILE
+    </p>
+    <button id="back-btn" type="button" class="quiet-btn rounded mt-14 px-4 py-2.5 font-mono-tech text-[10px] tracking-[0.2em] uppercase">&larr; Back to portals</button>
+  </main>
+
+  <!-- =========================================================================
+       VIEW 2: 3-LAYER 'WEREWOLF BY NIGHT' 35MM BLACKOUT STAGE
+  ========================================================================= -->
+  <section id="blackout-stage" aria-hidden="true">
+    <!-- Subtle Dust Motes + 1px Audio-Reactive Whisper Wave -->
+    <canvas id="atmosphere-canvas" aria-hidden="true"></canvas>
+
+    <!-- Strict 3-Layer Depth Stack -->
+    <div id="stage-layers">
+      <!-- LAYER 1 (z-index: 10): MASSIVE ULTRA-TALL CONDENSED NAME BEHIND FACE -->
+      <div id="layer-name-wrap">
+        <div id="poster-name">AINESH</div>
+      </div>
+
+      <!-- LAYER 2 (z-index: 20): PASSIVE B&W PORTRAIT / SMALL VIDEO IN FRONT OF NAME -->
+      <div id="layer-portrait-wrap">
+        <div id="portrait-frame">
+          <!-- Injected passive B&W img or looping video -->
+        </div>
+        <div id="clip-indicator" class="hidden absolute bottom-3 left-3 z-30 font-mono-tech text-[8px] tracking-[0.24em] text-white/40 uppercase bg-black/60 px-2 py-0.5 rounded">
+          CLIP // LOOP
+        </div>
+      </div>
+
+      <!-- LAYER 3 (z-index: 30): SLOW STAGGERED SOCIALS BESIDE FACE, IN FRONT OF NAME -->
+      <div id="layer-socials-wrap">
+        <div id="socials-rail" class="social-rail">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Chrome: Return Switch + Member Switcher -->
+    <div class="stage-chrome top-0">
+      <button id="exit-btn" type="button"
+        class="chrome-btn rounded px-3 py-1.5 font-mono-tech text-[10px] tracking-[0.22em] uppercase">
+        &larr; ESC // RETURN
+      </button>
+
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="prev-btn" type="button"
+          class="chrome-btn rounded px-2.5 py-1.5 font-mono-tech text-[10px]" aria-label="Previous Member">
+          &larr;
+        </button>
+        <span id="stage-counter" class="font-mono-tech text-[10px] tracking-[0.22em] text-white/55 px-1.5">
+          01 / 04
+        </span>
+        <button id="next-btn" type="button"
+          class="chrome-btn rounded px-2.5 py-1.5 font-mono-tech text-[10px]" aria-label="Next Member">
+          &rarr;
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Chrome: Callsign + Upload Cutout & Layer Mode Toggle -->
+    <div class="stage-chrome bottom-2">
+      <div id="stage-callsign" class="font-mono-tech text-[10px] tracking-[0.24em] text-white/45 uppercase">
+        SYSTEMS // 01
+      </div>
+
+      <div class="flex items-center gap-2 pointer-events-auto flex-wrap justify-end">
+        <button id="stage-upload-btn" type="button"
+          class="chrome-btn rounded px-2.5 py-1 font-mono-tech text-[9px] tracking-[0.2em] uppercase">
+          UPLOAD CUTOUT / CLIP
+        </button>
+        <button id="layer-mode-btn" type="button"
+          class="chrome-btn rounded px-2.5 py-1 font-mono-tech text-[9px] tracking-[0.2em] uppercase"
+          title="Cycle layering mode for non-transparent photos">
+          LAYER MODE: AUTO
+        </button>
+      </div>
+    </div>
+
+    <!-- Procedural 35mm Monochrome Film Grain Overlay (~0.045 opacity) -->
+    <canvas id="grain-canvas" aria-hidden="true"></canvas>
+  </section>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* =========================================================================
+       1. CREW ROSTER & INDEXEDDB PERSISTENCE
+    ========================================================================= */
+    const CREW = UE.crew.map((c, i) => ({ ...c, id: i, num: String(i + 1).padStart(2, '0'), defaultImage: c.image ? '../assets/crew/' + c.image : null }));
+    const TOTAL = String(CREW.length).padStart(2, '0');
+    const post = (type, extra) => { if (parent !== window) parent.postMessage({ source: 'ue-crew', type, ...extra }, '*'); };
+
+    const LAYER_MODES = ['AUTO', 'MATTE', 'DARK KEY'];
+
+    // Live media state per member: { type: 'image' | 'video', src: string, isProcedural: boolean, layerMode: number }
+    const mediaState = CREW.map(() => ({
+      type: 'image',
+      src: '',
+      isProcedural: true,
+      layerMode: 0 // 0=AUTO, 1=MATTE, 2=DARK KEY
+    }));
+
+    /* =========================================================================
+       2. PROCEDURAL 35MM STUDIO SIDE-PROFILE PORTRAIT CUTOUT GENERATOR
+       Renders a moody, realistic photographic rim-lit side-profile silhouette
+       on a transparent canvas so the 3-layer name-behind-head effect works
+       immediately out of the box when local files aren't yet loaded.
+    ========================================================================= */
+    function generateStudioProfileCutout(member, seedIdx) {
+      const w = 640;
+      const h = 840;
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+
+      const [rT, gT, bT] = member.rimTint;
+      const tilt = (seedIdx - 2) * 3;
+
+      ctx.save();
+      ctx.translate(w * 0.44, h * 0.14);
+
+      // Construct realistic anatomical side-profile head, jaw, neck & shoulders path
+      const buildSilhouettePath = () => {
+        ctx.beginPath();
+        // Start bottom-left of coat/shoulders
+        ctx.moveTo(-260, 730);
+        // Back shoulder rise
+        ctx.bezierCurveTo(-245, 580, -210, 485, -125, 445);
+        // Back of neck
+        ctx.bezierCurveTo(-105, 420, -96, 365, -92, 325);
+        // Back of cranium / hair
+        ctx.bezierCurveTo(-155, 295, -172, 190, -148, 108);
+        // Crown of head
+        ctx.bezierCurveTo(-125, 22, -35, -10, 48 + tilt, 12);
+        // Forehead
+        ctx.bezierCurveTo(96 + tilt, 26, 114 + tilt, 76, 118 + tilt, 122);
+        // Brow ridge -> bridge of nose
+        ctx.bezierCurveTo(122 + tilt, 138, 114 + tilt, 150, 120 + tilt, 165);
+        // Nose profile
+        ctx.bezierCurveTo(132 + tilt, 188, 146 + tilt, 208, 139 + tilt, 222);
+        // Under nose -> upper lip
+        ctx.bezierCurveTo(134 + tilt, 232, 118 + tilt, 234, 123 + tilt, 248);
+        // Lips
+        ctx.bezierCurveTo(128 + tilt, 258, 116 + tilt, 266, 120 + tilt, 276);
+        // Chin
+        ctx.bezierCurveTo(124 + tilt, 294, 116 + tilt, 314, 96 + tilt, 322);
+        // Jawline under chin
+        ctx.bezierCurveTo(68 + tilt, 330, 38, 332, 24, 344);
+        // Front throat
+        ctx.bezierCurveTo(22, 378, 34, 415, 56, 444);
+        // Collar & front chest/shoulder
+        ctx.bezierCurveTo(148, 478, 212, 565, 238, 730);
+        ctx.closePath();
+      };
+
+      // Clip to silhouette
+      buildSilhouettePath();
+      ctx.save();
+      ctx.clip();
+
+      // Base deep charcoal-obsidian shadow mass
+      const baseGrad = ctx.createLinearGradient(-180, 100, 180, 680);
+      baseGrad.addColorStop(0, '#09090b');
+      baseGrad.addColorStop(0.55, '#121114');
+      baseGrad.addColorStop(1, '#040405');
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(-300, -40, 620, 820);
+
+      // Dramatic 35mm Rembrandt / edge key light along the profile (forehead, nose, cheek, chin)
+      const keyGrad = ctx.createRadialGradient(115 + tilt, 185, 8, 65 + tilt, 210, 215);
+      keyGrad.addColorStop(0, `rgba(${Math.min(255, rT + 55)}, ${Math.min(255, gT + 48)}, ${Math.min(255, bT + 40)}, 0.92)`);
+      keyGrad.addColorStop(0.28, `rgba(${rT}, ${gT}, ${bT}, 0.52)`);
+      keyGrad.addColorStop(0.62, `rgba(${Math.floor(rT * 0.45)}, ${Math.floor(gT * 0.45)}, ${Math.floor(bT * 0.45)}, 0.18)`);
+      keyGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = keyGrad;
+      ctx.fillRect(-200, 0, 420, 440);
+
+      // Cheekbone & ear sculpted chiaroscuro highlight
+      const cheekGrad = ctx.createRadialGradient(54 + tilt, 212, 6, 36 + tilt, 224, 88);
+      cheekGrad.addColorStop(0, `rgba(${Math.min(255, rT + 35)}, ${Math.min(255, gT + 30)}, ${Math.min(255, bT + 26)}, 0.42)`);
+      cheekGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = cheekGrad;
+      ctx.fillRect(-100, 110, 260, 220);
+
+      // Subtle ear contour shadow & rim
+      ctx.strokeStyle = `rgba(${rT}, ${gT}, ${bT}, 0.28)`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(-28, 206, 15, 28, -0.18, -1.2, 1.8);
+      ctx.stroke();
+
+      // Subtle hair rim highlight along crown
+      const hairRim = ctx.createRadialGradient(-25, 28, 12, -20, 58, 130);
+      hairRim.addColorStop(0, `rgba(${Math.min(255, rT + 40)}, ${Math.min(255, gT + 40)}, ${Math.min(255, bT + 40)}, 0.36)`);
+      hairRim.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = hairRim;
+      ctx.fillRect(-180, -20, 320, 180);
+
+      // Subtle coat lapel sheen
+      const lapelGrad = ctx.createLinearGradient(10, 430, 140, 680);
+      lapelGrad.addColorStop(0, `rgba(${rT}, ${gT}, ${bT}, 0.22)`);
+      lapelGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.04)');
+      lapelGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = lapelGrad;
+      ctx.beginPath();
+      ctx.moveTo(28, 430);
+      ctx.lineTo(135, 530);
+      ctx.lineTo(92, 720);
+      ctx.lineTo(-10, 720);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+
+      // Razor-thin silver rim highlight strictly along the profile edge
+      ctx.strokeStyle = `rgba(${Math.min(255, rT + 65)}, ${Math.min(255, gT + 60)}, ${Math.min(255, bT + 55)}, 0.45)`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(42 + tilt, 12);
+      ctx.bezierCurveTo(96 + tilt, 26, 114 + tilt, 76, 118 + tilt, 122);
+      ctx.bezierCurveTo(122 + tilt, 138, 114 + tilt, 150, 120 + tilt, 165);
+      ctx.bezierCurveTo(132 + tilt, 188, 146 + tilt, 208, 139 + tilt, 222);
+      ctx.bezierCurveTo(134 + tilt, 232, 118 + tilt, 234, 123 + tilt, 248);
+      ctx.bezierCurveTo(128 + tilt, 258, 116 + tilt, 266, 120 + tilt, 276);
+      ctx.bezierCurveTo(124 + tilt, 294, 116 + tilt, 314, 96 + tilt, 322);
+      ctx.stroke();
+
+      ctx.restore();
+      return c.toDataURL('image/png');
+    }
+
+    // Initialize procedural cutouts immediately
+    CREW.forEach((m, idx) => {
+      mediaState[idx].src = generateStudioProfileCutout(m, idx);
+    });
+
+    // IndexedDB persistence for uploaded cutouts / small videos
+    const DB_NAME = 'UE_CrewBay_35mm_v1';
+    const STORE_NAME = 'slots';
+    let dbPromise = null;
+
+    function openMediaDB() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve) => {
+        if (!window.indexedDB) return resolve(null);
+        try {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+      return dbPromise;
+    }
+
+    async function saveMediaToDB(idx, type, blob, layerMode) {
+      if (blob.size > 14 * 1024 * 1024) return;
+      const db = await openMediaDB();
+      if (!db) return;
+      try {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put({ type, blob, layerMode }, `member_${idx}`);
+      } catch (e) {}
+    }
+
+    async function loadSavedMediaFromDB() {
+      const db = await openMediaDB();
+      if (!db) return;
+      for (let i = 0; i < CREW.length; i++) {
+        await new Promise((resolve) => {
+          try {
+            const tx = db.transaction(STORE_NAME, 'readonly');
+            const req = tx.objectStore(STORE_NAME).get(`member_${i}`);
+            req.onsuccess = () => {
+              const rec = req.result;
+              if (rec && rec.blob) {
+                mediaState[i] = {
+                  type: rec.type,
+                  src: URL.createObjectURL(rec.blob),
+                  isProcedural: false,
+                  layerMode: typeof rec.layerMode === 'number' ? rec.layerMode : 0
+                };
+                renderCircleMedia(i);
+              }
+              resolve();
+            };
+            req.onerror = () => resolve();
+          } catch (e) {
+            resolve();
+          }
+        });
+      }
+    }
+
+    function probeDefaultLocalImages() {
+      CREW.forEach((member, idx) => {
+        if (!member.defaultImage) return;
+        const img = new Image();
+        img.onload = () => {
+          if (mediaState[idx].isProcedural) {
+            mediaState[idx] = {
+              type: 'image',
+              src: member.defaultImage,
+              isProcedural: false,
+              layerMode: member.layerMode || 0
+            };
+            renderCircleMedia(idx);
+          }
+        };
+        img.onerror = () => {
+          // Keep crisp procedural studio cutout
+        };
+        img.src = member.defaultImage;
+      });
+    }
+
+    /* =========================================================================
+       3. PROCEDURAL WEB AUDIO ENGINE (ZERO EXTERNAL FILES)
+       - Stereo convolution reverb IR
+       - Quiet damped watch-crown tick on hover (±3% pitch)
+       - Dry mechanical camera-shutter thock on blackout open
+       - 5 distinct warm felt-piano / muted Rhodes ambient motifs
+       - 160ms projector power-down pitch/volume dip on switch/close
+       - Micro-randomized dry ceramic clacks synced to staggered social landings
+    ========================================================================= */
+    class CinemaAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.compressor = null;
+        this.analyser = null;
+        this.timeData = null;
+        this.dryBus = null;
+        this.wetBus = null;
+        this.convolver = null;
+        this.noiseBuf = null;
+
+        this.initialized = false;
+        this.muted = false;
+
+        this.motifTimer = null;
+        this.motifGain = null;
+        this.motifFilter = null;
+        this.droneOsc = null;
+        this.droneGain = null;
+        this.activeOscs = [];
+        this.stepIdx = 0;
+      }
+
+      init() {
+        if (this.initialized) {
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return true;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+
+        this.ctx = new AudioCtx();
+        const now = this.ctx.currentTime;
+
+        this.dryBus = this.ctx.createGain();
+        this.dryBus.gain.value = 1.0;
+
+        this.wetBus = this.ctx.createGain();
+        this.wetBus.gain.value = 0.44;
+
+        this.convolver = this.ctx.createConvolver();
+        this.convolver.buffer = this._createReverbIR(2.5, 2.6);
+
+        this.compressor = this.ctx.createDynamicsCompressor();
+        this.compressor.threshold.setValueAtTime(-16, now);
+        this.compressor.knee.setValueAtTime(18, now);
+        this.compressor.ratio.setValueAtTime(3.5, now);
+        this.compressor.attack.setValueAtTime(0.005, now);
+        this.compressor.release.setValueAtTime(0.16, now);
+
+        this.analyser = this.ctx.createAnalyser();
+        this.analyser.fftSize = 256;
+        this.analyser.smoothingTimeConstant = 0.86;
+        this.timeData = new Uint8Array(this.analyser.fftSize);
+
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.setValueAtTime(this.muted ? 0 : 0.86, now);
+
+        this.dryBus.connect(this.compressor);
+        this.wetBus.connect(this.convolver);
+        this.convolver.connect(this.compressor);
+        this.compressor.connect(this.analyser);
+        this.analyser.connect(this.masterGain);
+        this.masterGain.connect(this.ctx.destination);
+
+        const len = Math.floor(this.ctx.sampleRate * 0.35);
+        this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+
+        this.initialized = true;
+        return true;
+      }
+
+      _createReverbIR(seconds, decay) {
+        const sr = this.ctx.sampleRate;
+        const len = Math.floor(sr * seconds);
+        const buf = this.ctx.createBuffer(2, len, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = buf.getChannelData(ch);
+          let lp = 0;
+          for (let i = 0; i < len; i++) {
+            const env = Math.pow(1 - i / len, decay);
+            lp = lp * 0.8 + (Math.random() * 2 - 1) * 0.2;
+            data[i] = lp * env;
+          }
+        }
+        return buf;
+      }
+
+      setMuted(m) {
+        this.muted = m;
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(m ? 0 : 0.86, this.ctx.currentTime, 0.03);
+        }
+      }
+
+      _rand(val, pct = 0.03) {
+        return val * (1 + (Math.random() * 2 - 1) * pct);
+      }
+
+      _route(node, pan = 0, wet = 0.08) {
+        let out = node;
+        if (typeof this.ctx.createStereoPanner === 'function') {
+          const p = this.ctx.createStereoPanner();
+          p.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), this.ctx.currentTime);
+          node.connect(p);
+          out = p;
+        }
+        out.connect(this.dryBus);
+        if (wet > 0) {
+          const wg = this.ctx.createGain();
+          wg.gain.value = wet;
+          out.connect(wg);
+          wg.connect(this.wetBus);
+        }
+      }
+
+      /** Quiet damped watch-crown tick (±3% pitch) */
+      playHoverTick() {
+        if (!this.initialized || this.muted) return;
+        const t = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(this._rand(3150, 0.03), t);
+        bp.Q.setValueAtTime(5.4, t);
+
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0004, t);
+        g.gain.linearRampToValueAtTime(this._rand(0.08, 0.05), t + 0.0008);
+        g.gain.exponentialRampToValueAtTime(0.0003, t + 0.012);
+
+        src.connect(bp); bp.connect(g);
+        this._route(g, (Math.random() - 0.5) * 0.14, 0.04);
+        src.start(t, Math.random() * 0.2, 0.016);
+      }
+
+      /** Heavy dry mechanical camera-shutter thock */
+      playShutterThock() {
+        if (!this.init() || this.muted) return;
+        const t = this.ctx.currentTime;
+
+        const body = this.ctx.createOscillator();
+        body.type = 'sine';
+        body.frequency.setValueAtTime(this._rand(96, 0.03), t);
+        body.frequency.exponentialRampToValueAtTime(40, t + 0.1);
+        const bg = this.ctx.createGain();
+        bg.gain.setValueAtTime(0.0008, t);
+        bg.gain.linearRampToValueAtTime(0.38, t + 0.004);
+        bg.gain.exponentialRampToValueAtTime(0.0004, t + 0.135);
+        body.connect(bg);
+        this._route(bg, 0, 0.08);
+        body.start(t); body.stop(t + 0.145);
+
+        const latch = this.ctx.createBufferSource();
+        latch.buffer = this.noiseBuf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(this._rand(1420, 0.04), t);
+        bp.Q.setValueAtTime(3.6, t);
+        const lg = this.ctx.createGain();
+        lg.gain.setValueAtTime(0.0006, t);
+        lg.gain.linearRampToValueAtTime(0.22, t + 0.001);
+        lg.gain.exponentialRampToValueAtTime(0.0004, t + 0.022);
+        latch.connect(bp); bp.connect(lg);
+        this._route(lg, 0, 0.06);
+        latch.start(t, Math.random() * 0.2, 0.028);
+      }
+
+      /** Social block landing: a soft "thock" plus a warm wooden note.
+          Notes climb the member's chord; the last one rings longest. */
+      playBlockLand(i, total, memberIdx) {
+        if (!this.initialized || this.muted) return;
+        const ctx = this.ctx, t = ctx.currentTime, last = i === total - 1;
+        const chords = [
+          [293.66, 369.99, 440.00, 554.37], [277.18, 329.63, 415.30, 554.37], [329.63, 415.30, 493.88, 659.25],
+          [293.66, 369.99, 440.00, 587.33], [277.18, 329.63, 415.30, 554.37]
+        ];
+        const chord = chords[memberIdx % chords.length];
+        const f = chord[i % chord.length] * Math.pow(2, Math.floor(i / chord.length));
+        const pan = 0.3;
+        const tone = (freq, end, peak, attack, decay, wet) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(freq, t);
+          if (end !== freq) o.frequency.exponentialRampToValueAtTime(end, t + decay * 0.5);
+          g.gain.setValueAtTime(0.0004, t);
+          g.gain.linearRampToValueAtTime(peak, t + attack);
+          g.gain.exponentialRampToValueAtTime(0.0004, t + decay);
+          o.connect(g); this._route(g, pan, wet);
+          o.start(t); o.stop(t + decay + 0.02);
+        };
+        tone(this._rand(175, 0.03), 78, 0.34, 0.002, 0.11, 0.05);
+        tone(f, f, 0.20, 0.003, last ? 1.5 : 0.55, 0.38);
+        tone(f * 3.93, f * 3.93, 0.05, 0.001, 0.09, 0.2);
+        if (last) tone(f * 2, f * 2, 0.07, 0.004, 1.3, 0.5);
+        const n = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+        n.buffer = this.noiseBuf; lp.type = 'lowpass'; lp.frequency.value = this._rand(1500, 0.08);
+        g.gain.setValueAtTime(0.0004, t);
+        g.gain.linearRampToValueAtTime(0.26, t + 0.001);
+        g.gain.exponentialRampToValueAtTime(0.0004, t + 0.028);
+        n.connect(lp); lp.connect(g); this._route(g, pan, 0.06);
+        n.start(t, Math.random() * 0.2, 0.04);
+      }
+
+      /** Dry micro-randomized ceramic clack synced to social plate landing */
+      playCeramicClack(itemIndex = 0) {
+        if (!this.initialized || this.muted) return;
+        const t = this.ctx.currentTime;
+        const pan = 0.22 + (itemIndex / 3) * 0.28 + (Math.random() - 0.5) * 0.05;
+        const pitch = this._rand(1.0 + itemIndex * 0.025, 0.04);
+        const decay = this._rand(0.015, 0.08);
+
+        const osc = this.ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1280 * pitch, t);
+        osc.frequency.exponentialRampToValueAtTime(1080 * pitch, t + decay);
+        const og = this.ctx.createGain();
+        og.gain.setValueAtTime(0.0006, t);
+        og.gain.linearRampToValueAtTime(0.18, t + 0.0006);
+        og.gain.exponentialRampToValueAtTime(0.0004, t + decay + 0.006);
+        osc.connect(og);
+        this._route(og, pan, 0.09);
+        osc.start(t); osc.stop(t + decay + 0.01);
+
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(this._rand(3250, 0.05) * pitch, t);
+        bp.Q.setValueAtTime(3.3, t);
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.0006, t);
+        ng.gain.linearRampToValueAtTime(0.24, t + 0.0005);
+        ng.gain.exponentialRampToValueAtTime(0.0004, t + decay);
+        src.connect(bp); bp.connect(ng);
+        this._route(ng, pan, 0.10);
+        src.start(t, Math.random() * 0.2, decay + 0.008);
+      }
+
+      /** Smooth 160ms projector power-down pitch & volume dip */
+      powerDownSoundscape(durationSec = 0.16) {
+        if (this.motifTimer) {
+          clearInterval(this.motifTimer);
+          this.motifTimer = null;
+        }
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        if (this.motifGain) {
+          const g = this.motifGain;
+          const f = this.motifFilter;
+          g.gain.cancelScheduledValues(now);
+          g.gain.setValueAtTime(Math.max(0.0005, g.gain.value), now);
+          g.gain.exponentialRampToValueAtTime(0.0003, now + durationSec);
+
+          if (f) {
+            f.frequency.cancelScheduledValues(now);
+            f.frequency.setValueAtTime(f.frequency.value, now);
+            f.frequency.exponentialRampToValueAtTime(160, now + durationSec);
+          }
+
+          setTimeout(() => {
+            try { g.disconnect(); if (f) f.disconnect(); } catch (e) {}
+          }, durationSec * 1000 + 60);
+
+          this.motifGain = null;
+          this.motifFilter = null;
+        }
+
+        if (this.droneOsc && this.droneGain) {
+          const dOsc = this.droneOsc;
+          const dg = this.droneGain;
+          dOsc.frequency.cancelScheduledValues(now);
+          dOsc.frequency.setValueAtTime(dOsc.frequency.value, now);
+          dOsc.frequency.exponentialRampToValueAtTime(Math.max(28, dOsc.frequency.value * 0.65), now + durationSec);
+
+          dg.gain.cancelScheduledValues(now);
+          dg.gain.setValueAtTime(Math.max(0.0005, dg.gain.value), now);
+          dg.gain.exponentialRampToValueAtTime(0.0003, now + durationSec);
+
+          setTimeout(() => {
+            try { dOsc.stop(); dOsc.disconnect(); dg.disconnect(); } catch (e) {}
+          }, durationSec * 1000 + 60);
+
+          this.droneOsc = null;
+          this.droneGain = null;
+        }
+      }
+
+      /** 5 Distinct Warm Felt-Piano / Muted Rhodes Ambient Motifs */
+      startMemberSoundscape(memberIdx) {
+        if (!this.init()) return;
+        this.powerDownSoundscape(0.14);
+
+        const now = this.ctx.currentTime;
+        this.stepIdx = 0;
+
+        this.motifFilter = this.ctx.createBiquadFilter();
+        this.motifFilter.type = 'lowpass';
+        this.motifFilter.frequency.setValueAtTime(2800, now);
+
+        this.motifGain = this.ctx.createGain();
+        this.motifGain.gain.setValueAtTime(0.0006, now);
+        this.motifGain.gain.linearRampToValueAtTime(1.0, now + 0.55);
+
+        this.motifFilter.connect(this.motifGain);
+        this.motifGain.connect(this.dryBus);
+
+        const wetSend = this.ctx.createGain();
+        wetSend.gain.value = 0.62;
+        this.motifGain.connect(wetSend);
+        wetSend.connect(this.wetBus);
+
+        const droneFreqs = [73.42, 92.50, 82.41, 61.74, 55.00];
+        this.droneOsc = this.ctx.createOscillator();
+        this.droneOsc.type = 'sine';
+        this.droneOsc.frequency.setValueAtTime(droneFreqs[memberIdx] || 73.42, now);
+        this.droneGain = this.ctx.createGain();
+        this.droneGain.gain.setValueAtTime(0.0004, now);
+        this.droneGain.gain.linearRampToValueAtTime(0.095, now + 0.85);
+        this.droneOsc.connect(this.droneGain);
+        this.droneGain.connect(this.motifFilter);
+        this.droneOsc.start(now);
+
+        const motifs = [
+          { stepMs: 470, notes: [293.66, 369.99, 440.00, null, 554.37, 659.25, null, 440.00] },
+          { stepMs: 520, notes: [185.00, 220.00, 277.18, 329.63, null, 415.30, 329.63, null] },
+          { stepMs: 495, notes: [329.63, 415.30, null, 493.88, 622.25, 739.99, null, 493.88] },
+          { stepMs: 540, notes: [246.94, 293.66, 369.99, null, 440.00, 554.37, 369.99, null] },
+          { stepMs: 485, notes: [220.00, 277.18, 329.63, 415.30, null, 493.88, null, 329.63] }
+        ];
+
+        const cfg = motifs[memberIdx] || motifs[0];
+
+        const playStep = () => {
+          if (!this.motifFilter || this.muted) return;
+          const freq = cfg.notes[this.stepIdx % cfg.notes.length];
+          this.stepIdx++;
+          if (!freq) return;
+
+          const t = this.ctx.currentTime;
+          const pan = Math.sin(this.stepIdx * 0.72) * 0.26;
+
+          const o1 = this.ctx.createOscillator();
+          o1.type = 'triangle';
+          o1.frequency.setValueAtTime(freq * 0.9985, t);
+
+          const o2 = this.ctx.createOscillator();
+          o2.type = 'sine';
+          o2.frequency.setValueAtTime(freq * 1.0015, t);
+
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(freq * 2.5, t);
+          lp.frequency.exponentialRampToValueAtTime(Math.max(240, freq * 1.05), t + 1.9);
+
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.0005, t);
+          g.gain.linearRampToValueAtTime(0.14, t + 0.022);
+          g.gain.exponentialRampToValueAtTime(0.0004, t + 2.1);
+
+          o1.connect(lp);
+          o2.connect(lp);
+          lp.connect(g);
+
+          if (typeof this.ctx.createStereoPanner === 'function') {
+            const p = this.ctx.createStereoPanner();
+            p.pan.setValueAtTime(pan, t);
+            g.connect(p); p.connect(this.motifFilter);
+          } else {
+            g.connect(this.motifFilter);
+          }
+
+          o1.start(t); o1.stop(t + 2.15);
+          o2.start(t); o2.stop(t + 2.15);
+        };
+
+        playStep();
+        this.motifTimer = setInterval(playStep, cfg.stepMs);
+      }
+
+      getTimeDomainData() {
+        if (!this.initialized || !this.analyser || this.muted) return null;
+        this.analyser.getByteTimeDomainData(this.timeData);
+        return this.timeData;
+      }
+    }
+
+    const audio = new CinemaAudioEngine();
+
+    /* =========================================================================
+       4. DOM REFERENCES & STATE
+    ========================================================================= */
+    const circlesRow = document.getElementById('circles-row');
+    const muteBtn = document.getElementById('mute-btn');
+    const mediaInput = document.getElementById('media-input');
+    const toastEl = document.getElementById('toast-notice');
+
+    const blackoutStage = document.getElementById('blackout-stage');
+    const stageLayers = document.getElementById('stage-layers');
+    const layerNameWrap = document.getElementById('layer-name-wrap');
+    const posterNameEl = document.getElementById('poster-name');
+    const layerPortraitWrap = document.getElementById('layer-portrait-wrap');
+    const portraitFrame = document.getElementById('portrait-frame');
+    const clipIndicator = document.getElementById('clip-indicator');
+    const socialsRail = document.getElementById('socials-rail');
+
+    const exitBtn = document.getElementById('exit-btn');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const stageCounter = document.getElementById('stage-counter');
+    const stageCallsign = document.getElementById('stage-callsign');
+    const stageUploadBtn = document.getElementById('stage-upload-btn');
+    const layerModeBtn = document.getElementById('layer-mode-btn');
+
+    const atmosphereCanvas = document.getElementById('atmosphere-canvas');
+    const aCtx = atmosphereCanvas.getContext('2d');
+    const grainCanvas = document.getElementById('grain-canvas');
+    const gCtx = grainCanvas.getContext('2d');
+
+    let activeIndex = -1;
+    let hoveredIndex = -1;
+    let bindTargetIndex = 0;
+    let sequenceTimers = [];
+    let toastTimer = null;
+
+    const circleTriggers = [];
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('is-visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 1600);
+    }
+
+    function clearSequenceTimers() {
+      sequenceTimers.forEach((id) => clearTimeout(id));
+      sequenceTimers = [];
+    }
+
+    /* =========================================================================
+       5. DYNAMIC EDGE-TO-EDGE ULTRA-TALL CONDENSED POSTER NAME FITTING
+       Fits the member's name cleanly across ~96vw width and ~86vh height
+       with vertical stretch (scaleY ~1.35) just like 'WEREWOLF'.
+    ========================================================================= */
+    // Every name uses the size, height and left edge that AINESH gets.
+    const NAME_REF = 'AINESH';
+    function fitPosterName() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const name = posterNameEl.textContent;
+      posterNameEl.style.transform = 'none';
+      posterNameEl.style.fontSize = '200px';
+
+      posterNameEl.textContent = NAME_REF;
+      const refW = posterNameEl.offsetWidth, refH = posterNameEl.offsetHeight;
+      posterNameEl.textContent = name;
+      const w = posterNameEl.offsetWidth;
+      if (!refW || !refH) return;
+
+      const targetWidth = vw * (vw < 768 ? 0.84 : 0.74);
+      const k = targetWidth / refW;
+      posterNameEl.style.fontSize = `${200 * k}px`;
+      const scaleY = Math.max(1.18, Math.min(1.65, (vh * 0.66) / (refH * k)));
+      const left = (vw - targetWidth) / 2;
+      const scaleX = Math.min(1, (vw - left * 1.2 - left) / (w * k)); // only a much longer name gets narrowed, never clipped
+      const shift = (w * k * scaleX - targetWidth) / 2;
+      posterNameEl.style.transform = `translateX(${shift.toFixed(1)}px) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
+    }
+    document.fonts.ready.then(() => { if (activeIndex >= 0) fitPosterName(); });
+
+    /* =========================================================================
+       6. MEDIA RENDERING (CIRCLES + 3-LAYER BLACKOUT STAGE)
+    ========================================================================= */
+    function buildMediaElement(idx, className) {
+      const m = mediaState[idx];
+      if (m.type === 'video' && m.src) {
+        const v = document.createElement('video');
+        v.src = m.src;
+        v.className = className;
+        v.muted = true;
+        v.loop = true;
+        v.playsInline = true;
+        v.autoplay = true;
+        v.play().catch(() => {});
+        return v;
+      }
+      const img = document.createElement('img');
+      img.src = m.src;
+      img.className = className;
+      img.alt = CREW[idx].name;
+      return img;
+    }
+
+    function renderCircleMedia(idx) {
+      const trigger = circleTriggers[idx];
+      if (!trigger) return;
+      trigger.innerHTML = '';
+      trigger.appendChild(buildMediaElement(idx, 'circle-media'));
+      if (activeIndex === idx) {
+        renderStagePortrait(idx);
+      }
+    }
+
+    function applyLayerModeClass(idx) {
+      const modeIdx = mediaState[idx].layerMode;
+      portraitFrame.classList.remove('mode-matte', 'mode-darkkey');
+      if (modeIdx === 1) portraitFrame.classList.add('mode-matte');
+      if (modeIdx === 2) portraitFrame.classList.add('mode-darkkey');
+      layerModeBtn.textContent = `LAYER MODE: ${LAYER_MODES[modeIdx]}`;
+    }
+
+    function renderStagePortrait(idx) {
+      portraitFrame.innerHTML = '';
+      portraitFrame.appendChild(buildMediaElement(idx, 'blackout-media'));
+      clipIndicator.classList.toggle('hidden', mediaState[idx].type !== 'video');
+      applyLayerModeClass(idx);
+    }
+
+    function bindFileToMember(file, idx) {
+      if (!file) return;
+      const isVideo = file.type.startsWith('video/');
+      const isImage = file.type.startsWith('image/');
+      if (!isVideo && !isImage) return;
+
+      const type = isVideo ? 'video' : 'image';
+      const url = URL.createObjectURL(file);
+      // If user uploads a JPG/WebP (non-PNG), default to STUDIO MATTE so layering looks great immediately
+      const defaultMode = (!isVideo && file.type === 'image/png') ? 0 : 1;
+
+      mediaState[idx] = {
+        type,
+        src: url,
+        isProcedural: false,
+        layerMode: defaultMode
+      };
+      renderCircleMedia(idx);
+      saveMediaToDB(idx, type, file, defaultMode);
+      audio.playHoverTick();
+      showToast(`${CREW[idx].name} // ${isVideo ? 'CLIP' : 'PHOTO'} BOUND`);
+    }
+
+    /* =========================================================================
+       7. BUILD VIEW 1 — 5 CIRCULAR PROFILES
+    ========================================================================= */
+    CREW.forEach((member, idx) => {
+      const slot = document.createElement('div');
+      slot.className = 'member-slot';
+
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'circle-trigger';
+      trigger.setAttribute('aria-label', `Open ${member.name}`);
+      trigger.appendChild(buildMediaElement(idx, 'circle-media'));
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'font-mono-tech text-[11px] tracking-[0.22em] text-white/75 uppercase';
+      nameEl.textContent = member.name;
+
+      const loadCaption = document.createElement('button');
+      loadCaption.type = 'button';
+      loadCaption.className = 'load-caption font-mono-tech uppercase';
+      loadCaption.textContent = 'LOAD PHOTO / CLIP';
+
+      slot.addEventListener('pointerenter', () => { hoveredIndex = idx; });
+      slot.addEventListener('pointerleave', () => { if (hoveredIndex === idx) hoveredIndex = -1; });
+
+      trigger.addEventListener('pointerenter', () => {
+        audio.init();
+        audio.playHoverTick();
+      });
+
+      trigger.addEventListener('click', () => openBlackout(idx));
+
+      loadCaption.addEventListener('click', (e) => {
+        e.stopPropagation();
+        bindTargetIndex = idx;
+        mediaInput.value = '';
+        mediaInput.click();
+      });
+
+      slot.appendChild(trigger);
+      slot.appendChild(nameEl);
+      slot.appendChild(loadCaption);
+      circlesRow.appendChild(slot);
+      circleTriggers.push(trigger);
+    });
+
+    /* =========================================================================
+       8. VIEW 2 — 3-LAYER BLACKOUT STAGE ORCHESTRATION
+    ========================================================================= */
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function populateBlackoutStage(idx, isSwitch = false) {
+      clearSequenceTimers();
+      activeIndex = idx;
+      const member = CREW[idx];
+
+      // Reset layers before timed reveal
+      layerNameWrap.classList.remove('is-revealed');
+      layerPortraitWrap.classList.remove('is-revealed');
+      socialsRail.innerHTML = '';
+
+      posterNameEl.textContent = member.name;
+      stageCounter.textContent = `${member.num} / ${TOTAL}`;
+      stageCallsign.textContent = member.role;
+      renderStagePortrait(idx);
+
+      requestAnimationFrame(() => fitPosterName());
+
+      const tAudio = isSwitch ? 60 : 120;
+      const tName = isSwitch ? 40 : 90;
+      const tPortrait = isSwitch ? 120 : 190;
+      const tSocialStart = isSwitch ? 480 : 760;
+
+      // Ambient motif swells calmly
+      sequenceTimers.push(setTimeout(() => {
+        audio.startMemberSoundscape(idx);
+      }, tAudio));
+
+      // Layer 1: Massive condensed name fades & settles out of pitch black (850ms)
+      sequenceTimers.push(setTimeout(() => {
+        layerNameWrap.classList.add('is-revealed');
+      }, tName));
+
+      // Layer 2: Passive B&W portrait / small looping video settles over left letters (1050ms)
+      sequenceTimers.push(setTimeout(() => {
+        layerPortraitWrap.classList.add('is-revealed');
+      }, tPortrait));
+
+      // Layer 3: Slow deliberate staggered socials (760ms wait, 320ms stagger, 760ms glide + 2px settle)
+      member.socials.forEach((soc, sIdx) => {
+        const plate = document.createElement('div');
+        plate.className = 'social-plate'; plate.tabIndex = 0; plate.setAttribute('role', 'button');
+        plate.addEventListener('keydown', (e) => { if (e.code === 'Enter') plate.click(); });
+        plate.innerHTML = `
+          <div class="min-w-0 flex items-center gap-3">
+            <span class="font-mono-tech text-[10px] tracking-[0.22em] text-white/40 uppercase w-6 shrink-0">${soc.label}</span>
+            <span class="font-mono-tech text-xs tracking-[0.06em] text-[#EFEFF1] truncate">${soc.handle}</span>
+          </div>
+          <span class="copied-tag font-mono-tech text-[9px] tracking-[0.18em] text-white/80 opacity-0 transition-opacity duration-200 uppercase ml-2 shrink-0">
+            COPIED
+          </span>
+        `;
+
+        plate.addEventListener('pointerenter', () => audio.playHoverTick());
+        plate.addEventListener('click', (e) => {
+          e.stopPropagation();
+          audio.playCeramicClack(sIdx);
+          if (soc.url) { window.open(soc.url, '_blank', 'noopener'); return; }
+          copyText(soc.handle);
+          const tag = plate.querySelector('.copied-tag');
+          if (tag) {
+            tag.style.opacity = '1';
+            setTimeout(() => { tag.style.opacity = '0'; }, 1050);
+          }
+        });
+
+        socialsRail.appendChild(plate);
+
+        const startAt = tSocialStart + sIdx * 320;
+        sequenceTimers.push(setTimeout(() => {
+          plate.classList.add('is-dropping');
+        }, startAt));
+
+        // 2px damped settle + dry ceramic clack synced precisely to landing
+        sequenceTimers.push(setTimeout(() => {
+          plate.classList.remove('is-dropping');
+          plate.classList.add('is-settled');
+          audio.playBlockLand(sIdx, member.socials.length, idx);
+        }, startAt + 640));
+      });
+    }
+
+    function openBlackout(idx) {
+      audio.init();
+      audio.playShutterThock();
+      document.body.classList.add('is-blackout'); post('blackout', { on: true });
+      blackoutStage.setAttribute('aria-hidden', 'false');
+      populateBlackoutStage(idx, false);
+    }
+
+    function switchMember(nextIdx) {
+      if (activeIndex < 0 || nextIdx === activeIndex) return;
+      audio.powerDownSoundscape(0.16);
+      stageLayers.classList.add('is-switching');
+      setTimeout(() => {
+        if (activeIndex < 0) return;
+        populateBlackoutStage(nextIdx, true);
+        stageLayers.classList.remove('is-switching');
+      }, 170);
+    }
+
+    function closeBlackout() {
+      if (activeIndex < 0) return;
+      clearSequenceTimers();
+      audio.powerDownSoundscape(0.16);
+      audio.playHoverTick();
+      document.body.classList.remove('is-blackout'); post('blackout', { on: false });
+      blackoutStage.setAttribute('aria-hidden', 'true');
+      layerNameWrap.classList.remove('is-revealed');
+      layerPortraitWrap.classList.remove('is-revealed');
+      activeIndex = -1;
+    }
+
+    /* =========================================================================
+       9. SUBTLE DUST MOTES, 1PX AUDIO WHISPER WAVE & 35MM FILM GRAIN CANVAS
+    ========================================================================= */
+    const motes = Array.from({ length: 26 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.65 + Math.random() * 1.1,
+      vx: (Math.random() - 0.5) * 0.00012,
+      vy: -0.00008 - Math.random() * 0.00016,
+      a: 0.04 + Math.random() * 0.055
+    }));
+
+    let grainFrame = 0;
+    function renderCinemaCanvases() {
+      requestAnimationFrame(renderCinemaCanvases);
+      if (activeIndex < 0) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      if (atmosphereCanvas.width !== Math.floor(w * dpr) || atmosphereCanvas.height !== Math.floor(h * dpr)) {
+        atmosphereCanvas.width = Math.floor(w * dpr);
+        atmosphereCanvas.height = Math.floor(h * dpr);
+      }
+
+      aCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      aCtx.clearRect(0, 0, w, h);
+
+      // Slow-drifting monochrome dust motes
+      for (let i = 0; i < motes.length; i++) {
+        const m = motes[i];
+        m.x += m.vx;
+        m.y += m.vy;
+        if (m.y < -0.04) { m.y = 1.04; m.x = Math.random(); }
+        if (m.x < -0.04) m.x = 1.04;
+        if (m.x > 1.04) m.x = -0.04;
+        aCtx.fillStyle = `rgba(255, 255, 255, ${m.a.toFixed(3)})`;
+        aCtx.beginPath();
+        aCtx.arc(m.x * w, m.y * h, m.r, 0, Math.PI * 2);
+        aCtx.fill();
+      }
+
+      // Razor-thin 1px audio-reactive whisper wave along very bottom edge
+      const wave = audio.getTimeDomainData();
+      const baseY = h - 7;
+      aCtx.beginPath();
+      aCtx.lineWidth = 1;
+      aCtx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      if (wave) {
+        const step = w / (wave.length - 1);
+        for (let i = 0; i < wave.length; i++) {
+          const v = (wave[i] - 128) / 128;
+          const edgeFade = Math.sin((i / (wave.length - 1)) * Math.PI);
+          const y = baseY + v * 12 * edgeFade;
+          if (i === 0) aCtx.moveTo(0, y);
+          else aCtx.lineTo(i * step, y);
+        }
+      } else {
+        aCtx.moveTo(0, baseY);
+        aCtx.lineTo(w, baseY);
+      }
+      aCtx.stroke();
+
+      // Procedural 35mm monochrome film grain at ~20fps for authentic cinema cadence
+      grainFrame++;
+      if (grainFrame % 3 === 0) {
+        const gw = 240;
+        const gh = 135;
+        if (grainCanvas.width !== gw || grainCanvas.height !== gh) {
+          grainCanvas.width = gw;
+          grainCanvas.height = gh;
+        }
+        const imgData = gCtx.createImageData(gw, gh);
+        const data = imgData.data;
+        for (let i = 0; i < data.length; i += 4) {
+          const v = (Math.random() * 255) | 0;
+          data[i] = v;
+          data[i + 1] = v;
+          data[i + 2] = v;
+          data[i + 3] = 255;
+        }
+        gCtx.putImageData(imgData, 0, 0);
+      }
+    }
+    renderCinemaCanvases();
+
+    /* =========================================================================
+       10. EVENTS, CLIPBOARD PASTE & KEYBOARD CONTROLS
+    ========================================================================= */
+    muteBtn.addEventListener('click', () => {
+      audio.init();
+      audio.setMuted(!audio.muted);
+      muteBtn.textContent = audio.muted ? 'AUDIO: OFF' : 'AUDIO: ON';
+      if (!audio.muted) audio.playHoverTick();
+    });
+
+    exitBtn.addEventListener('click', closeBlackout);
+    document.getElementById('back-btn').addEventListener('click', () => post('exit'));
+    window.addEventListener('message', (e) => {
+      const m = e.data; if (!m || m.source !== 'ue-shell') return;
+      if (m.type === 'mute') audio.setMuted(m.muted);
+      else if (m.type === 'pause') closeBlackout();
+    });
+    prevBtn.addEventListener('click', () => switchMember((activeIndex - 1 + CREW.length) % CREW.length));
+    nextBtn.addEventListener('click', () => switchMember((activeIndex + 1) % CREW.length));
+
+    stageUploadBtn.addEventListener('click', () => {
+      if (activeIndex < 0) return;
+      bindTargetIndex = activeIndex;
+      mediaInput.value = '';
+      mediaInput.click();
+    });
+
+    layerModeBtn.addEventListener('click', () => {
+      if (activeIndex < 0) return;
+      mediaState[activeIndex].layerMode = (mediaState[activeIndex].layerMode + 1) % LAYER_MODES.length;
+      applyLayerModeClass(activeIndex);
+      audio.playHoverTick();
+    });
+
+    mediaInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) bindFileToMember(file, bindTargetIndex);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && activeIndex < 0) { post('exit'); return; }
+      if (e.code === 'Escape' && activeIndex >= 0) {
+        closeBlackout();
+      } else if (e.code === 'ArrowRight' && activeIndex >= 0) {
+        switchMember((activeIndex + 1) % CREW.length);
+      } else if (e.code === 'ArrowLeft' && activeIndex >= 0) {
+        switchMember((activeIndex - 1 + CREW.length) % CREW.length);
+      } else if (e.code === 'KeyM') {
+        if (parent !== window) post('toggle-mute'); else muteBtn.click();
+      } else if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code)) {
+        const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
+        if (idx >= CREW.length) return;
+        if (activeIndex < 0) openBlackout(idx);
+        else switchMember(idx);
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (activeIndex >= 0) fitPosterName();
+    });
+
+    // Boot: load persisted IndexedDB media first, then probe ./image_bc224b.png
+    probeDefaultLocalImages();
+  })();
+  </script>
+</body>
+</html>

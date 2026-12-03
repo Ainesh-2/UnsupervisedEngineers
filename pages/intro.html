@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unsupervised Engineers — Domino Cascade Intro</title>
+  <link rel="stylesheet" href="../vendor/tailwind.css" />
+  <script src="../config.js"></script>
+  <script>if(parent!==window)document.documentElement.classList.add("embed")</script>
+  <script src="../vendor/three-r128.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* Full-bleed layered canvas stage */
+    #ripple-canvas,
+    #three-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #ripple-canvas {
+      z-index: 0;
+      background: #000000;
+    }
+
+    #three-canvas {
+      z-index: 1;
+      cursor: pointer;
+    }
+
+    /* Subtle pulse on the standby initiation trigger */
+    @keyframes cuePulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.22);
+        border-color: rgba(255, 255, 255, 0.28);
+      }
+      50% {
+        box-shadow: 0 0 0 10px rgba(255, 255, 255, 0);
+        border-color: rgba(255, 255, 255, 0.55);
+      }
+    }
+
+    .cue-pulse {
+      animation: cuePulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    /* Smooth HUD reveal states */
+    .hud-fade {
+      transition: opacity 650ms cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .embed header { display: none; }
+    #hero { position: absolute; top: 24%; left: 0; right: 0; padding: 0 24px; text-align: center; pointer-events: none; }
+    #hero h2 { margin: 0; font-weight: 500; font-size: clamp(30px, 5.4vw, 68px); line-height: 1.04; letter-spacing: -0.035em; }
+    #hero p { margin: 16px 0 0; font-size: clamp(13px, 1.3vw, 17px); color: rgba(255,255,255,.6); }
+    #loading-hud { transition: opacity 600ms ease; }
+    #loading-hud > div > div:nth-child(2), #tagline { transition: background 500ms ease, opacity 650ms, transform 650ms; padding: 4px 12px; }
+    .complete #loading-hud > div > div:nth-child(2), .complete #tagline { background: #000; color: #fff; }
+    .standby #loading-hud, .leaving #loading-hud { opacity: 0; }
+  </style>
+</head>
+<body class="standby">
+
+  <!-- Layer 0: Full-Screen 2D Halftone Square-Grid Ripple Canvas -->
+  <canvas id="ripple-canvas" aria-hidden="true"></canvas>
+
+  <!-- Layer 1: Transparent Three.js 3D Domino Stage -->
+  <canvas id="three-canvas" aria-label="Unsupervised Engineers 3D Domino Loading Sequence"></canvas>
+
+  <!-- Layer 2: Minimalist Top Bar & Controls -->
+  <header class="fixed top-0 left-0 right-0 z-20 pointer-events-none flex items-center justify-between px-5 sm:px-8 py-5">
+    <div class="flex items-center gap-2.5">
+      <span id="status-dot" class="inline-block w-1.5 h-1.5 rounded-full bg-white/40 transition-colors duration-300"></span>
+      <span class="font-mono-tech text-[11px] sm:text-xs tracking-[0.26em] text-white/45 uppercase">
+        UNSUPERVISED ENGINEERS
+      </span>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-2">
+      <button id="sound-btn" type="button"
+        class="px-3 py-1.5 rounded border border-white/15 bg-black/65 backdrop-blur-sm font-mono-tech text-[11px] tracking-[0.16em] text-white/75 hover:text-white hover:border-white/40 transition cursor-pointer">
+        SOUND: ON
+      </button>
+      <button id="replay-btn" type="button"
+        class="px-3 py-1.5 rounded border border-white/15 bg-black/65 backdrop-blur-sm font-mono-tech text-[11px] tracking-[0.16em] text-white/75 hover:text-white hover:border-white/40 transition cursor-pointer">
+        REPLAY
+      </button>
+    </div>
+  </header>
+
+  <!-- Entry Prompt Overlay (Unlocks Web Audio on Click / Space / Enter) -->
+  <div id="entry-overlay" class="fixed inset-0 z-10 flex flex-col items-center justify-end pb-28 sm:pb-32 px-4 hud-fade">
+    <div id="hero"><h2></h2><p></p></div>
+    <button id="initiate-btn" type="button"
+      class="cue-pulse group flex items-center gap-3 px-6 py-3 rounded-full bg-black/80 backdrop-blur-md border border-white/30 text-white font-mono-tech text-xs sm:text-[13px] tracking-[0.24em] uppercase transition hover:bg-white hover:text-black cursor-pointer">
+      <span class="w-2 h-2 rounded-full bg-white group-hover:bg-black transition-colors"></span>
+      <span>CLICK TO TIP // INITIATE</span>
+    </button>
+    <p class="mt-3 font-mono-tech text-[10px] tracking-[0.22em] text-white/35 uppercase pointer-events-none">
+      PRESS SPACE OR CLICK ANYWHERE TO BEGIN
+    </p>
+  </div>
+
+  <!-- Minimalist Bottom-Center Brute-Force Loading HUD -->
+  <footer id="loading-hud" class="pointer-events-none fixed bottom-0 left-0 right-0 z-20 px-5 sm:px-8 pb-7 sm:pb-9 flex flex-col items-center">
+    <div class="w-full max-w-2xl flex flex-col items-center">
+      <!-- Hairline Progress Track -->
+      <div id="progress-track" class="w-full max-w-sm h-[1.5px] bg-white/15 overflow-hidden mb-3.5 transition-opacity duration-700">
+        <div id="progress-fill" class="h-full bg-white w-0"></div>
+      </div>
+
+      <!-- Brute-Force Tumbler Title + Live Percentage -->
+      <div class="flex flex-wrap items-baseline justify-center gap-x-3.5 gap-y-1">
+        <h1 id="brute-title"
+          class="font-mono-tech text-base sm:text-xl md:text-2xl font-semibold tracking-[0.18em] text-white uppercase text-center">
+          &nbsp;
+        </h1>
+        <span id="progress-pct" class="font-mono-tech text-xs sm:text-sm tracking-[0.18em] text-white/60">
+          000%
+        </span>
+      </div>
+
+      <!-- Tagline revealed cleanly upon 100% completion -->
+      <p id="tagline"
+        class="mt-2 font-sans text-xs sm:text-sm tracking-[0.06em] text-white/65 opacity-0 translate-y-2 hud-fade">
+        Trained on our own mistakes.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* =========================================================================
+       1. CRISP PROCEDURAL DOMINO AUDIO ENGINE (WEB AUDIO API)
+       - 3-Layer dry Bakelite/ceramic clack synthesis (zero external samples)
+       - Natural per-tile pitch, filter, decay, gain, and stereo pan variance
+       - Smart voice throttling & jitter for multi-column parallel cascades
+    ========================================================================= */
+    class DominoAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.compressor = null;
+        this.noiseBuffer = null;
+        this.muted = false;
+        this.lastVoiceScheduledAt = 0;
+        this.tileCounter = 0;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return false;
+          this.ctx = new AudioCtx();
+
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.muted ? 0 : 0.92;
+
+          // DynamicsCompressor prevents clipping when 5-column parallel ribbons peak
+          this.compressor = this.ctx.createDynamicsCompressor();
+          this.compressor.threshold.setValueAtTime(-12, this.ctx.currentTime);
+          this.compressor.knee.setValueAtTime(14, this.ctx.currentTime);
+          this.compressor.ratio.setValueAtTime(6.0, this.ctx.currentTime);
+          this.compressor.attack.setValueAtTime(0.0015, this.ctx.currentTime);
+          this.compressor.release.setValueAtTime(0.075, this.ctx.currentTime);
+
+          this.masterGain.connect(this.compressor);
+          this.compressor.connect(this.ctx.destination);
+
+          // Pre-build a 0.2s crisp white noise buffer for edge-strike transients
+          const len = Math.floor(this.ctx.sampleRate * 0.2);
+          this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const ch = this.noiseBuffer.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            ch[i] = Math.random() * 2 - 1;
+          }
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return true;
+      }
+
+      setMuted(isMuted) {
+        this.muted = isMuted;
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.92, this.ctx.currentTime, 0.015);
+        }
+      }
+
+      /**
+       * Schedule a single dry, crisp ceramic/Bakelite domino clack.
+       * @param {number} pan - Stereo pan in [-0.85, 0.85]
+       * @param {number} concurrentCount - How many tiles triggered in this frame (scales gain cleanly)
+       * @param {number} delayOffset - Optional small random timing offset in seconds
+       */
+      playDominoClack(pan = 0, concurrentCount = 1, delayOffset = 0) {
+        if (this.muted || !this.init()) return;
+
+        const now = this.ctx.currentTime;
+        const t = now + delayOffset;
+
+        // Enforce ~10–13ms minimum spacing between voices to avoid metallic comb-phasing
+        if (t - this.lastVoiceScheduledAt < 0.0105) {
+          return;
+        }
+        this.lastVoiceScheduledAt = t;
+        this.tileCounter++;
+
+        // Natural per-tile randomization:
+        // Pitch multiplier 0.93–1.07 + subtle organic slow drift
+        const drift = Math.sin(this.tileCounter * 0.19) * 0.018;
+        const pitchMult = (0.93 + Math.random() * 0.14) + drift;
+        const cutoffMult = 0.86 + Math.random() * 0.28;        // ±14% filter cutoff
+        const decayMult = 0.85 + Math.random() * 0.30;         // ±15% decay variance
+        const volRand = 0.78 + Math.random() * 0.26;           // 0.78–1.04 volume variance
+        const polyScale = 1 / Math.pow(Math.max(1, concurrentCount), 0.38);
+
+        const voiceGain = this.ctx.createGain();
+        voiceGain.gain.setValueAtTime(0.66 * volRand * polyScale, t);
+
+        if (typeof this.ctx.createStereoPanner === 'function') {
+          const panner = this.ctx.createStereoPanner();
+          panner.pan.setValueAtTime(Math.max(-0.82, Math.min(0.82, pan)), t);
+          voiceGain.connect(panner);
+          panner.connect(this.masterGain);
+        } else {
+          voiceGain.connect(this.masterGain);
+        }
+
+        // --- LAYER 1: Filtered White-Noise Edge-Strike Transient ---
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = this.noiseBuffer;
+
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime((3300 + Math.random() * 900) * cutoffMult, t);
+        bp.Q.setValueAtTime(2.6 + Math.random() * 0.5, t);
+
+        const nGain = this.ctx.createGain();
+        const nDecay = (0.009 + Math.random() * 0.005) * decayMult;
+        nGain.gain.setValueAtTime(0.0008, t);
+        nGain.gain.linearRampToValueAtTime(1.0, t + 0.0005);
+        nGain.gain.exponentialRampToValueAtTime(0.0008, t + nDecay);
+
+        noise.connect(bp);
+        bp.connect(nGain);
+        nGain.connect(voiceGain);
+        noise.start(t);
+        noise.stop(t + nDecay + 0.004);
+
+        // --- LAYER 2: Dual Inharmonic Hard-Resin Body Resonators ---
+        const fA = (1580 + Math.random() * 340) * pitchMult;
+        const oscA = this.ctx.createOscillator();
+        oscA.type = 'triangle';
+        oscA.frequency.setValueAtTime(fA, t);
+        oscA.frequency.exponentialRampToValueAtTime(fA * 0.915, t + 0.0055);
+
+        const gA = this.ctx.createGain();
+        const dA = (0.013 + Math.random() * 0.006) * decayMult;
+        gA.gain.setValueAtTime(0.0008, t);
+        gA.gain.linearRampToValueAtTime(0.46, t + 0.0004);
+        gA.gain.exponentialRampToValueAtTime(0.0008, t + dA);
+
+        oscA.connect(gA);
+        gA.connect(voiceGain);
+        oscA.start(t);
+        oscA.stop(t + dA + 0.004);
+
+        const fB = (3750 + Math.random() * 700) * pitchMult;
+        const oscB = this.ctx.createOscillator();
+        oscB.type = 'sine';
+        oscB.frequency.setValueAtTime(fB, t);
+        oscB.frequency.exponentialRampToValueAtTime(fB * 0.93, t + 0.005);
+
+        const gB = this.ctx.createGain();
+        const dB = (0.011 + Math.random() * 0.005) * decayMult;
+        gB.gain.setValueAtTime(0.0008, t);
+        gB.gain.linearRampToValueAtTime(0.28, t + 0.0004);
+        gB.gain.exponentialRampToValueAtTime(0.0008, t + dB);
+
+        oscB.connect(gB);
+        gB.connect(voiceGain);
+        oscB.start(t);
+        oscB.stop(t + dB + 0.004);
+
+        // --- LAYER 3: Subtle Damped Table / Floor Knock (340–520 Hz) ---
+        const fC = (350 + Math.random() * 160) * pitchMult;
+        const oscC = this.ctx.createOscillator();
+        oscC.type = 'sine';
+        oscC.frequency.setValueAtTime(fC, t);
+        oscC.frequency.exponentialRampToValueAtTime(fC * 0.68, t + 0.019);
+
+        const gC = this.ctx.createGain();
+        const dC = 0.020 * decayMult;
+        gC.gain.setValueAtTime(0.0008, t);
+        gC.gain.linearRampToValueAtTime(0.19, t + 0.0008);
+        gC.gain.exponentialRampToValueAtTime(0.0008, t + dC);
+
+        oscC.connect(gC);
+        gC.connect(voiceGain);
+        oscC.start(t);
+        oscC.stop(t + dC + 0.004);
+      }
+
+      /** Crisp final settling clack + subtle deep sub-bass pulse to cue the ripple */
+      playCompletionPulse() {
+        if (this.muted || !this.init()) return;
+        const t = this.ctx.currentTime;
+
+        // Crisp final settling domino snap
+        this.lastVoiceScheduledAt = 0;
+        this.playDominoClack(0, 1, 0);
+
+        // Subtle deep sub-bass pulse (warm, cinematic, non-intrusive)
+        const sub = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(86, t + 0.015);
+        sub.frequency.exponentialRampToValueAtTime(36, t + 0.72);
+
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(160, t);
+
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.42, t + 0.035);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.85);
+
+        sub.connect(lp);
+        lp.connect(g);
+        g.connect(this.masterGain);
+        sub.start(t + 0.01);
+        sub.stop(t + 0.90);
+      }
+    }
+
+    const audio = new DominoAudioEngine();
+    document.querySelector('#hero h2').textContent = UE.headline;
+    document.querySelector('#hero p').textContent = UE.subline;
+    const post = (type) => { if (parent !== window) parent.postMessage({ source: 'ue-intro', type }, '*'); };
+    const HOLD = 3.2, EXIT = 1.5;   // seconds: enjoy the ripple, then everything opens to black
+    let paused = false, completeSec = 0, lastSec = 0, exitMix = 0;
+    window.addEventListener('message', (e) => {
+      const m = e.data; if (!m || m.source !== 'ue-shell') return;
+      if (m.type === 'mute') audio.setMuted(m.muted);
+      else if (m.type === 'pause') paused = true;
+      else if (m.type === 'replay') { paused = false; resetIntro(false); }
+    });
+    window.addEventListener('keydown', (e) => { if (e.code === 'KeyM') post('toggle-mute'); });
+
+    /* =========================================================================
+       2. 2D CANVAS HALFTONE SQUARE-GRID RIPPLE ENGINE (FINALE)
+       - Uniform ~16px square grid on pure #000000
+       - Concentric circular ripple waves radiating outward from logo center
+       - Crisp power-cosine wave bands: ~78% bright #F2F2F2 squares on crests,
+         tiny ~1.5px dim #262626 specks in troughs
+       - Clean diamond clearance halo behind the pure-white 3D UE logo
+    ========================================================================= */
+    class HalftoneRippleRenderer {
+      constructor(canvasEl) {
+        this.canvas = canvasEl;
+        this.ctx = canvasEl.getContext('2d', { alpha: false });
+        this.active = false;
+        this.startTime = 0;
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.diamondClearRadius = 180; // Dynamically updated from exact 3D logo projection
+        this.resize();
+      }
+
+      resize() {
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.canvas.width = Math.floor(this.width * this.dpr);
+        this.canvas.height = Math.floor(this.height * this.dpr);
+        this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        if (!this.active) {
+          this.clear();
+        }
+      }
+
+      clear() {
+        this.ctx.fillStyle = '#000000';
+        this.ctx.fillRect(0, 0, this.width, this.height);
+      }
+
+      reset() {
+        this.active = false;
+        this.clear();
+      }
+
+      trigger(nowSec, logoDiamondRadiusPx) {
+        this.active = true;
+        this.eraseRadius = 0;
+        this.startTime = nowSec;
+        if (logoDiamondRadiusPx > 40) {
+          this.diamondClearRadius = logoDiamondRadiusPx;
+        }
+      }
+
+      render(nowSec) {
+        if (!this.active) return;
+
+        const ctx = this.ctx;
+        const w = this.width;
+        const h = this.height;
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        const elapsed = nowSec - this.startTime;
+
+        // Pure black backdrop
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, w, h);
+
+        const cell = 16; // Uniform 16px rectangular grid pitch
+        const maxCellSquare = cell * 0.78; // ~12.5px bright squares at wave crests
+        const minSpeck = 1.5;              // ~1.5px dim specks in troughs
+
+        // Align grid symmetrically around viewport center
+        const startX = ((cx % cell) + cell) % cell - cell;
+        const startY = ((cy % cell) + cell) % cell - cell;
+
+        // Wave parameters tuned to match the bold concentric halftone bands
+        const wavelength = Math.max(150, Math.min(230, Math.min(w, h) * 0.24));
+        const k = (Math.PI * 2) / wavelength;
+        const waveSpeed = 2.05; // Calm, hypnotic continuous radial expansion
+
+        // Initial completion burst wavefront sweeps rapidly outward to screen corners
+        const burstRadius = this.diamondClearRadius * 0.85 + elapsed * Math.max(480, Math.hypot(cx, cy) * 0.92);
+        const burstSoftness = 115;
+
+        // Diamond L1 clearance halo keeps the white 3D UE logo razor-sharp
+        const clearInner = this.diamondClearRadius * 1.07;
+        const clearOuter = this.diamondClearRadius * 1.24;
+        const clearSpan = Math.max(1, clearOuter - clearInner);
+
+        // Pre-quantize into 20 brightness buckets for crisp look & ultra-fast batched canvas fill
+        const BUCKETS = 20;
+        const buckets = new Array(BUCKETS);
+        for (let b = 0; b < BUCKETS; b++) buckets[b] = [];
+
+        for (let gy = startY; gy < h + cell; gy += cell) {
+          const dy = gy - cy;
+          const absDy = Math.abs(dy);
+          const dy2 = dy * dy;
+
+          for (let gx = startX; gx < w + cell; gx += cell) {
+            const dx = gx - cx;
+            const l1Dist = Math.abs(dx) + absDy;
+
+            // Keep pure black clearance directly behind the UE diamond logo
+            if (l1Dist < clearInner) continue;
+
+            const dist = Math.sqrt(dx * dx + dy2);
+
+            // Smooth wavefront mask during the initial completion burst
+            if (dist > burstRadius || dist < this.eraseRadius) continue;
+            let frontMask = 1.0;
+            if (burstRadius - dist < burstSoftness) {
+              const u = (burstRadius - dist) / burstSoftness;
+              frontMask = u * u * (3 - 2 * u);
+            }
+
+            // Smooth diamond halo feather outside the logo silhouette
+            let haloMask = 1.0;
+            if (l1Dist < clearOuter) {
+              const u = (l1Dist - clearInner) / clearSpan;
+              haloMask = u * u * (3 - 2 * u);
+            }
+
+            // Radial ripple wave centered on the logo
+            const phase = (dist - clearInner) * k - elapsed * waveSpeed;
+            const cosVal = 0.5 + 0.5 * Math.cos(phase);
+            // Smooth power curve creates distinct bold bands separated by dark speck troughs
+            const band = Math.pow(cosVal, 2.55);
+
+            // Subtle boost on the very first leading wave crest
+            const leadBoost = Math.exp(-Math.pow((burstRadius - dist - 52) / 68, 2)) * 0.28;
+            const intensity = Math.min(1, band + leadBoost) * frontMask * haloMask;
+
+            const sqSize = (minSpeck + (maxCellSquare - minSpeck) * intensity) * frontMask * haloMask;
+            if (sqSize < 0.75) continue;
+
+            const bucketIdx = Math.min(BUCKETS - 1, Math.floor(intensity * (BUCKETS - 1)));
+            buckets[bucketIdx].push(gx - sqSize * 0.5, gy - sqSize * 0.5, sqSize);
+          }
+        }
+
+        // Draw batched brightness levels from dim trough specks (#282828) to bright crests (#F2F2F2)
+        for (let b = 0; b < BUCKETS; b++) {
+          const list = buckets[b];
+          if (list.length === 0) continue;
+          const t = b / (BUCKETS - 1);
+          const lum = Math.round(40 + Math.pow(t, 0.85) * 204); // #282828 -> #F4F4F4
+          ctx.fillStyle = `rgb(${lum},${lum},${lum})`;
+          ctx.beginPath();
+          for (let i = 0; i < list.length; i += 3) {
+            const x = list[i];
+            const y = list[i + 1];
+            const s = list[i + 2];
+            ctx.rect(x, y, s, s);
+          }
+          ctx.fill();
+        }
+      }
+    }
+
+    /* =========================================================================
+       3. THREE.JS INSTANCED DOMINO CASCADE & EXACT NESTED U-E DIAMOND LOGO
+    ========================================================================= */
+    const rippleCanvas = document.getElementById('ripple-canvas');
+    const threeCanvas = document.getElementById('three-canvas');
+    const entryOverlay = document.getElementById('entry-overlay');
+    const initiateBtn = document.getElementById('initiate-btn');
+    const soundBtn = document.getElementById('sound-btn');
+    const replayBtn = document.getElementById('replay-btn');
+    const statusDot = document.getElementById('status-dot');
+    const bruteTitleEl = document.getElementById('brute-title');
+    const progressPctEl = document.getElementById('progress-pct');
+    const progressFillEl = document.getElementById('progress-fill');
+    const progressTrackEl = document.getElementById('progress-track');
+    const taglineEl = document.getElementById('tagline');
+
+    const rippleEngine = new HalftoneRippleRenderer(rippleCanvas);
+
+    // Domino physical dimensions (exact proportions for tight shingle overlap)
+    const DOM_W = 1.00;
+    const DOM_H = 1.80;
+    const DOM_T = 0.24;
+    const ROW_STEP = 0.80;
+    const COL_STEP = 0.96;
+
+    // Exact 45° rotated logo axes on XZ floor plane
+    const SQRT1_2 = Math.SQRT1_2;
+    const AXIS_A = new THREE.Vector2(SQRT1_2, SQRT1_2);   // Down-Right (SE): 9->6, 12->3
+    const AXIS_B = new THREE.Vector2(SQRT1_2, -SQRT1_2);  // Up-Right (NE): 9->12, 6->3
+
+    // Logo geometry dimensions: 5 bars + 4 gaps = 9 equal modules of 4.80 units -> 43.2 x 43.2 square
+    const MOD = 4.80;
+    const HALF_S = 4.5 * MOD; // 21.60
+    const LOGO_DIAG_HALF = HALF_S * Math.SQRT2; // 30.547 world units from center to each diamond tip
+
+    // Timing constants (~10.5 seconds total cascade!)
+    const SPLIT_TIME = 5.20;      // Stage 1 chase runway duration (145 tiles @ ~27.9/sec)
+    const TARGET_TITLE = 'UNSUPERVISED ENGINEERS';
+    const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/_#';
+
+    let renderer, scene, camera;
+    let floorMesh, floorMat;
+    let bodyInstanced, faceInstanced;
+    let dominoes = [];
+    let leadInDominoes = [];
+    let totalCascadeEnd = 10.6;
+
+    // Reusable matrix / color objects to maintain locked 60+ FPS with zero GC churn
+    const dummyObj = new THREE.Object3D();
+    const darkFaceColor = new THREE.Color(0x151619);
+    const whiteFaceColor = new THREE.Color(0xffffff);
+    const tmpColor = new THREE.Color();
+    const tmpVec3 = new THREE.Vector3();
+    const camPosCur = new THREE.Vector3();
+    const camLookCur = new THREE.Vector3();
+    const camUpCur = new THREE.Vector3(0, 1, 0);
+
+    // State Machine: 'STANDBY' | 'CASCADE' | 'COMPLETE'
+    let state = 'STANDBY';
+    let cascadeStartSec = 0;
+    let lastScrambleSec = 0;
+    let lockedChars = 0;
+
+    /** Convert local logo coordinates (a, b) into world (x, z) */
+    function abToWorld(a, b) {
+      return {
+        x: a * AXIS_A.x + b * AXIS_B.x,
+        z: a * AXIS_A.y + b * AXIS_B.y
+      };
+    }
+
+    /**
+     * Build the full domino dataset:
+     *  - Stage 1: Extended 145-tile single-file S-curve runway entering 9 o'clock
+     *  - Stage 2: Massive 5-column nested U-E diamond logo (~1,390 tiles)
+     */
+    function buildDominoTrackData() {
+      dominoes = [];
+      leadInDominoes = [];
+
+      // -----------------------------------------------------------------------
+      // STAGE 1: Extended Sweeping Single-Line Runway into 9 o'clock (-30.55, 0)
+      // -----------------------------------------------------------------------
+      const entryX = -LOGO_DIAG_HALF - 0.65;
+      const entryZ = 0.0;
+
+      // Sample a smooth sweeping S-curve and re-parameterize by exact arc length (ROW_STEP)
+      const densePts = [];
+      const SAMPLES = 1600;
+      const curveSpanX = 114.0;
+      for (let i = 0; i <= SAMPLES; i++) {
+        const u = i / SAMPLES; // 0 = start far west, 1 = 9 o'clock entry
+        const x = entryX - curveSpanX * (1 - u);
+        // Smooth sweeping S-curve that aligns cleanly to Z=0 and dZ/dX=0 at u=1
+        const envelope = Math.pow(1 - u, 1.35);
+        const z = (Math.sin(u * Math.PI * 2.15 + 0.35) * 14.5 + Math.cos(u * Math.PI * 1.1) * 5.0) * envelope;
+        densePts.push(new THREE.Vector2(x, z));
+      }
+
+      // Compute cumulative arc length
+      const arcLens = [0];
+      for (let i = 1; i < densePts.length; i++) {
+        arcLens.push(arcLens[i - 1] + densePts[i].distanceTo(densePts[i - 1]));
+      }
+      const totalRunwayLen = arcLens[arcLens.length - 1];
+      const leadCount = Math.floor(totalRunwayLen / ROW_STEP); // ~148 tiles
+
+      function sampleCurveAtArc(targetArc) {
+        let lo = 0, hi = arcLens.length - 1;
+        while (lo < hi - 1) {
+          const mid = (lo + hi) >> 1;
+          if (arcLens[mid] <= targetArc) lo = mid;
+          else hi = mid;
+        }
+        const seg = Math.max(1e-6, arcLens[hi] - arcLens[lo]);
+        const f = (targetArc - arcLens[lo]) / seg;
+        return new THREE.Vector2().lerpVectors(densePts[lo], densePts[hi], f);
+      }
+
+      const leadDt = SPLIT_TIME / leadCount; // ~0.035s (~28.5 rows/sec)
+
+      for (let i = 0; i < leadCount; i++) {
+        const s0 = i * ROW_STEP;
+        const p = sampleCurveAtArc(s0);
+        const pNext = sampleCurveAtArc(Math.min(totalRunwayLen, s0 + 0.45));
+        const dx = pNext.x - p.x;
+        const dz = pNext.y - p.y;
+        const yaw = Math.atan2(dx, dz); // Local +Z aligns with travel direction (dx, dz)
+
+        const tile = {
+          index: dominoes.length,
+          x: p.x,
+          z: p.y,
+          yaw,
+          dirX: Math.sin(yaw),
+          dirZ: Math.cos(yaw),
+          triggerTime: i * leadDt,
+          fallDuration: 0.25,
+          targetAngle: (i === leadCount - 1) ? 1.49 : 1.465, // ~84° tight shingle overlap
+          isLeadIn: true,
+          soundPlayed: false,
+          angle: 0,
+          sinkY: 0,
+          scaleVal: 1
+        };
+        dominoes.push(tile);
+        leadInDominoes.push(tile);
+      }
+
+      // -----------------------------------------------------------------------
+      // STAGE 2: Massive 5-Column Nested U-E Diamond Logo (Exact Geometry)
+      // -----------------------------------------------------------------------
+      const FALL_COVER = 1.74; // Forward flat footprint of a fallen 1.80-tall domino
+
+      /**
+       * Populate a 5-column wide ribbon along axis 'b' (NE) or axis 'a' (SE).
+       * Ensures zero corner notches and seamless shingling across all rows & columns.
+       */
+      function addLogoRibbon({ axis, fixedCenter, startPos, endPos, startTime, endTime }) {
+        const travelLen = Math.max(0.1, (endPos - FALL_COVER) - startPos);
+        const numRows = Math.max(2, Math.round(travelLen / ROW_STEP) + 1);
+        const actualStep = travelLen / (numRows - 1);
+        const rowDt = (endTime - startTime) / (numRows - 1);
+
+        const travelVec = (axis === 'b') ? AXIS_B : AXIS_A;
+        const yaw = Math.atan2(travelVec.x, travelVec.y);
+        const dirX = travelVec.x;
+        const dirZ = travelVec.y;
+
+        for (let r = 0; r < numRows; r++) {
+          const s = startPos + r * actualStep;
+          const isLastRow = (r === numRows - 1);
+          const baseTrigger = startTime + r * rowDt;
+
+          for (let c = 0; c < 5; c++) {
+            const colOffset = (c - 2) * COL_STEP; // -1.92, -0.96, 0, +0.96, +1.92
+            const a = (axis === 'b') ? (fixedCenter + colOffset) : s;
+            const b = (axis === 'b') ? s : (fixedCenter + colOffset);
+            const wp = abToWorld(a, b);
+
+            // Subtle natural organic wave variation across the 5 parallel columns
+            const colJitter = Math.abs(c - 2) * 0.0045 + (Math.random() - 0.5) * 0.006;
+
+            dominoes.push({
+              index: dominoes.length,
+              x: wp.x,
+              z: wp.z,
+              yaw,
+              dirX,
+              dirZ,
+              triggerTime: baseTrigger + colJitter,
+              fallDuration: 0.25,
+              targetAngle: isLastRow ? 1.515 : 1.465, // Last row lays 87° flat for crisp terminal edge
+              isLeadIn: false,
+              soundPlayed: false,
+              angle: 0,
+              sinkY: 0,
+              scaleVal: 1
+            });
+          }
+        }
+      }
+
+      // Synchronized Finale Timing:
+      // All terminal tips (12 o'clock, 3 o'clock, and all 3 Inner E prongs) land cleanly together at tFinish!
+      const tSplit = SPLIT_TIME;
+      const tFinish = tSplit + 4.95; // Total cascade ~10.15s + 0.25s settle = ~10.4s
+
+      // 1. Outer U Base (9 o'clock -> 6 o'clock along +a): starts immediately at split
+      //    Covers a ∈ [-3.5M, +4.5M], b ∈ [-4.5M, -3.5M] (fills 6 o'clock corner completely)
+      const tBaseEnd = tSplit + 2.38;
+      addLogoRibbon({
+        axis: 'a',
+        fixedCenter: -4.0 * MOD,
+        startPos: -3.5 * MOD,
+        endPos: 4.5 * MOD,
+        startTime: tSplit + 0.02,
+        endTime: tBaseEnd
+      });
+
+      // 2. Outer U Bottom-Right Arm / Bar 5 (6 o'clock -> 3 o'clock along +b):
+      //    Starts right as Base turns the 6 o'clock 90° corner -> hits 3 o'clock tip at tFinish!
+      addLogoRibbon({
+        axis: 'b',
+        fixedCenter: 4.0 * MOD,
+        startPos: -3.5 * MOD,
+        endPos: 4.5 * MOD,
+        startTime: tBaseEnd + 0.08,
+        endTime: tFinish
+      });
+
+      // 3. Outer U Top-Left Arm / Bar 1 (9 o'clock -> 12 o'clock along +b):
+      //    Covers 9 o'clock corner square [-4.5M, -3.5M] all the way to 12 o'clock vertex!
+      //    Splits right at 9 o'clock and paces smoothly to finish in sync at tFinish!
+      addLogoRibbon({
+        axis: 'b',
+        fixedCenter: -4.0 * MOD,
+        startPos: -4.5 * MOD,
+        endPos: 4.5 * MOD,
+        startTime: tSplit,
+        endTime: tFinish - 0.04
+      });
+
+      // 4. Inner E Spine (running along +a, inset 1 gap from Outer U Base):
+      //    Splits off right inside 9 o'clock -> connects Bars 2, 3, and 4 cleanly at 90° corners
+      const tSpineStart = tSplit + 1.35;
+      const tSpineEnd = tSplit + 2.85;
+      addLogoRibbon({
+        axis: 'a',
+        fixedCenter: -2.0 * MOD,
+        startPos: -2.5 * MOD,
+        endPos: 2.5 * MOD,
+        startTime: tSpineStart,
+        endTime: tSpineEnd
+      });
+
+      // 5. Inner E Top Prong / Bar 2 (parallel NE, flush with 12-to-3 diagonal edge)
+      addLogoRibbon({
+        axis: 'b',
+        fixedCenter: -2.0 * MOD,
+        startPos: -1.5 * MOD,
+        endPos: 4.5 * MOD,
+        startTime: tSpineStart + 0.35,
+        endTime: tFinish - 0.02
+      });
+
+      // 6. Inner E Middle Prong / Bar 3 (parallel NE, recessed ~74% of prong length)
+      addLogoRibbon({
+        axis: 'b',
+        fixedCenter: 0.0,
+        startPos: -1.5 * MOD,
+        endPos: 2.94 * MOD,
+        startTime: tSpineStart + 1.15,
+        endTime: tFinish - 0.02
+      });
+
+      // 7. Inner E Bottom Prong / Bar 4 (parallel NE, flush with 12-to-3 diagonal edge)
+      addLogoRibbon({
+        axis: 'b',
+        fixedCenter: 2.0 * MOD,
+        startPos: -1.5 * MOD,
+        endPos: 4.5 * MOD,
+        startTime: tSpineEnd - 0.05,
+        endTime: tFinish
+      });
+
+      // Compute exact end time of the entire cascade
+      let maxEnd = 0;
+      for (let i = 0; i < dominoes.length; i++) {
+        const endT = dominoes[i].triggerTime + dominoes[i].fallDuration;
+        if (endT > maxEnd) maxEnd = endT;
+      }
+      totalCascadeEnd = maxEnd;
+    }
+
+    /** Compute responsive 90° top-down height framing the massive diamond cleanly */
+    function getTopDownHeight() {
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const fovRad = THREE.MathUtils.degToRad(camera.fov);
+      const tanHalf = Math.tan(fovRad * 0.5);
+      const diamondSpan = LOGO_DIAG_HALF * 2.0; // ~61.1 world units tip-to-tip
+
+      // Keep diamond at ~48% of screen height on desktop, ~64% of screen width on narrow mobile
+      const hVert = (diamondSpan / 0.48) / (2 * tanHalf);
+      const hHoriz = (diamondSpan / 0.64) / (2 * tanHalf * aspect);
+      return Math.max(hVert, hHoriz);
+    }
+
+    /** Project the 3D diamond tip to exact screen pixels for a spotless halftone halo */
+    function computeLogoDiamondScreenRadius() {
+      const topH = getTopDownHeight();
+      const fovRad = THREE.MathUtils.degToRad(camera.fov);
+      const visibleWorldH = 2 * topH * Math.tan(fovRad * 0.5);
+      return (LOGO_DIAG_HALF / visibleWorldH) * window.innerHeight;
+    }
+
+    function initThree() {
+      // Transparent alpha WebGLRenderer so the 2D halftone square-grid canvas shines through behind
+      renderer = new THREE.WebGLRenderer({
+        canvas: threeCanvas,
+        alpha: true,
+        antialias: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setClearColor(0x000000, 0);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      scene = new THREE.Scene();
+
+      camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.2, 420);
+
+      // Studio Lighting tailored for sleek dark standing tiles + dramatic chase rim lighting
+      const ambient = new THREE.AmbientLight(0xc8d2e6, 0.35);
+      scene.add(ambient);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+      keyLight.position.set(-40, 65, 32);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
+      keyLight.shadow.camera.near = 5;
+      keyLight.shadow.camera.far = 220;
+      const d = 75;
+      keyLight.shadow.camera.left = -d;
+      keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d;
+      keyLight.shadow.camera.bottom = -d;
+      keyLight.shadow.bias = -0.0004;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0xa3bce0, 0.75);
+      rimLight.position.set(55, 22, -45);
+      scene.add(rimLight);
+
+      // Dedicated spotlight hovering over the very first upright domino during Standby
+      const startSpot = new THREE.SpotLight(0xffffff, 1.8, 36, Math.PI / 5, 0.65, 1.4);
+      scene.add(startSpot);
+      scene.add(startSpot.target);
+
+      // Dark matte studio floor (smoothly fades to transparent during crane-up)
+      const floorGeo = new THREE.PlaneGeometry(420, 320);
+      floorMat = new THREE.MeshStandardMaterial({
+        color: 0x050507,
+        roughness: 0.90,
+        metalness: 0.08,
+        transparent: true,
+        opacity: 1.0
+      });
+      floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      floorMesh.rotation.x = -Math.PI / 2;
+      floorMesh.position.set(-35, -0.015, 0);
+      floorMesh.receiveShadow = true;
+      scene.add(floorMesh);
+
+      // Build exact track & logo geometry
+      buildDominoTrackData();
+
+      // Aim standby spotlight directly onto domino #0
+      const d0 = dominoes[0];
+      startSpot.position.set(d0.x - 2.5, 9.5, d0.z + 3.0);
+      startSpot.target.position.set(d0.x, 0.8, d0.z);
+
+      // --- TWO SYNCED INSTANCED MESHES FOR LOCKED 60+ FPS & PURE WHITE FACE FLIP ---
+      // 1) Matte Obsidian/Charcoal Domino Body: bottom front edge pivoted at (0, 0, 0)
+      const bodyGeo = new THREE.BoxGeometry(DOM_W, DOM_H, DOM_T);
+      bodyGeo.translate(0, DOM_H * 0.5, -DOM_T * 0.5);
+
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x151619,
+        roughness: 0.56,
+        metalness: 0.24
+      });
+
+      bodyInstanced = new THREE.InstancedMesh(bodyGeo, bodyMat, dominoes.length);
+      bodyInstanced.castShadow = true;
+      bodyInstanced.receiveShadow = true;
+      bodyInstanced.frustumCulled = false;
+      scene.add(bodyInstanced);
+
+      // 2) Pure Stark White Face Plate on the Back (-Z) Face (proud by 0.008 to prevent z-fighting)
+      //    When domino rotates +84° around local X, -Z normal rotates straight up to +Y!
+      //    Using MeshBasicMaterial + toneMapped: false guarantees 100% pure #FFFFFF when fallen.
+      const faceGeo = new THREE.PlaneGeometry(DOM_W * 1.008, DOM_H * 1.008);
+      faceGeo.rotateY(Math.PI); // Normal faces local -Z
+      faceGeo.translate(0, DOM_H * 0.5, -DOM_T - 0.008);
+
+      const faceMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        side: THREE.FrontSide,
+        toneMapped: false
+      });
+
+      faceInstanced = new THREE.InstancedMesh(faceGeo, faceMat, dominoes.length);
+      faceInstanced.frustumCulled = false;
+      scene.add(faceInstanced);
+
+      resetIntro(false);
+    }
+
+    /** Write transform + upright-to-white color flip for a single domino instance */
+    function updateDominoInstance(dom) {
+      dummyObj.position.set(dom.x, dom.sinkY, dom.z);
+      dummyObj.rotation.set(0, dom.yaw, 0, 'YXZ');
+      dummyObj.rotateX(dom.angle);
+      dummyObj.scale.setScalar(dom.scaleVal);
+      dummyObj.updateMatrix();
+
+      bodyInstanced.setMatrixAt(dom.index, dummyObj.matrix);
+      faceInstanced.setMatrixAt(dom.index, dummyObj.matrix);
+
+      // Upright standing tiles stay dark charcoal (#151619) from every chase angle,
+      // then flip crisply to 100% PURE #FFFFFF as they tip flat onto the floor!
+      const flipMix = smoothstep(0.06, 0.52, dom.angle / dom.targetAngle);
+      tmpColor.lerpColors(darkFaceColor, whiteFaceColor, flipMix);
+      faceInstanced.setColorAt(dom.index, tmpColor);
+    }
+
+    function resetIntro(autoStart = false) {
+      state = 'STANDBY';
+      exitMix = 0;
+      document.body.className = 'standby';
+      lockedChars = 0;
+      lastScrambleSec = 0;
+
+      rippleEngine.reset();
+      rippleEngine.diamondClearRadius = computeLogoDiamondScreenRadius();
+
+      floorMat.opacity = 1.0;
+      floorMesh.visible = true;
+
+      for (let i = 0; i < dominoes.length; i++) {
+        const d = dominoes[i];
+        d.soundPlayed = false;
+        d.angle = 0;
+        d.sinkY = 0;
+        d.scaleVal = 1;
+        updateDominoInstance(d);
+      }
+      bodyInstanced.instanceMatrix.needsUpdate = true;
+      faceInstanced.instanceMatrix.needsUpdate = true;
+      if (faceInstanced.instanceColor) faceInstanced.instanceColor.needsUpdate = true;
+
+      // Reset HUD
+      bruteTitleEl.textContent = '\u00A0';
+      progressPctEl.textContent = '000%';
+      progressFillEl.style.width = '0%';
+      progressTrackEl.style.opacity = '1';
+      taglineEl.classList.add('opacity-0', 'translate-y-2');
+      statusDot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-white/40 transition-colors duration-300';
+
+      // Frame the first upright domino up close in dramatic low-angle standby
+      const d0 = dominoes[0];
+      const sideX = -d0.dirZ;
+      const sideZ = d0.dirX;
+      camPosCur.set(d0.x - d0.dirX * 4.8 + sideX * 2.6, 2.35, d0.z - d0.dirZ * 4.8 + sideZ * 2.6);
+      camLookCur.set(d0.x + d0.dirX * 3.8, 0.95, d0.z + d0.dirZ * 3.8);
+      camUpCur.set(0, 1, 0);
+
+      camera.up.copy(camUpCur);
+      camera.position.copy(camPosCur);
+      camera.lookAt(camLookCur);
+
+      if (autoStart) {
+        startCascade();
+      } else {
+        entryOverlay.classList.remove('opacity-0', 'pointer-events-none');
+      }
+    }
+
+    function startCascade() {
+      if (state !== 'STANDBY') return;
+      audio.init();
+      state = 'CASCADE';
+      document.body.className = '';
+      cascadeStartSec = performance.now() / 1000;
+      entryOverlay.classList.add('opacity-0', 'pointer-events-none');
+      statusDot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-white transition-colors duration-300';
+    }
+
+    function smoothstep(e0, e1, x) {
+      const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+      return t * t * (3 - 2 * t);
+    }
+
+    function updateBruteForceHUD(progress, nowSec) {
+      const clamped = Math.max(0, Math.min(1, progress));
+      const pct = Math.floor(clamped * 100);
+      progressPctEl.textContent = String(pct).padStart(3, '0') + '%';
+      progressFillEl.style.width = `${(clamped * 100).toFixed(1)}%`;
+
+      lockedChars = Math.floor(clamped * TARGET_TITLE.length);
+
+      if (clamped >= 1) {
+        bruteTitleEl.textContent = TARGET_TITLE;
+        progressPctEl.textContent = '100%';
+        progressFillEl.style.width = '100%';
+        progressTrackEl.style.opacity = '0.25';
+        taglineEl.classList.remove('opacity-0', 'translate-y-2');
+        return;
+      }
+
+      if (nowSec - lastScrambleSec > 0.032) {
+        lastScrambleSec = nowSec;
+        let out = '';
+        for (let i = 0; i < TARGET_TITLE.length; i++) {
+          if (TARGET_TITLE[i] === ' ') {
+            out += ' ';
+          } else if (i < lockedChars) {
+            out += TARGET_TITLE[i];
+          } else {
+            out += GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+          }
+        }
+        bruteTitleEl.textContent = out;
+      }
+    }
+
+    /* =========================================================================
+       4. MAIN 60+ FPS ANIMATION LOOP
+    ========================================================================= */
+    function animate() {
+      requestAnimationFrame(animate);
+      const nowSec = performance.now() / 1000;
+      if (paused) { lastSec = nowSec; return; }
+      const frames = Math.min(0.1, nowSec - lastSec) * 60;   // same camera speed on 60 Hz and 144 Hz screens
+      lastSec = nowSec;
+      const ease = (k) => 1 - Math.pow(1 - k, frames);
+
+      if (state === 'STANDBY') {
+        // Gentle cinematic breathing around domino #0
+        const d0 = dominoes[0];
+        const sideX = -d0.dirZ;
+        const sideZ = d0.dirX;
+        const sway = Math.sin(nowSec * 0.85) * 0.35;
+        camera.up.set(0, 1, 0);
+        camera.position.set(
+          d0.x - d0.dirX * 4.8 + sideX * (2.6 + sway),
+          2.35 + Math.cos(nowSec * 0.65) * 0.08,
+          d0.z - d0.dirZ * 4.8 + sideZ * (2.6 + sway)
+        );
+        camera.lookAt(d0.x + d0.dirX * 4.2, 0.92, d0.z + d0.dirZ * 4.2);
+      } else if (state === 'CASCADE') {
+        const elapsed = nowSec - cascadeStartSec;
+        let fallenCount = 0;
+        let leadActiveTile = leadInDominoes[0];
+        let anyMatrixDirty = false;
+
+        // Collect all newly triggered dominoes this frame for clean polyphonic audio batching
+        const frameHits = [];
+
+        // Lead-in vanish progress during Stage 2 crane-up (sinks cleanly beneath floor)
+        const vanishMix = smoothstep(SPLIT_TIME + 0.35, SPLIT_TIME + 2.35, elapsed);
+
+        for (let i = 0; i < dominoes.length; i++) {
+          const dom = dominoes[i];
+          const localT = elapsed - dom.triggerTime;
+
+          let changed = false;
+
+          if (localT >= 0) {
+            if (!dom.soundPlayed) {
+              dom.soundPlayed = true;
+              frameHits.push(dom);
+            }
+
+            const u = Math.min(1, localT / dom.fallDuration);
+            let nextAngle;
+            if (u < 0.86) {
+              const p = u / 0.86;
+              nextAngle = dom.targetAngle * (p * p * (1.85 - 0.85 * p));
+            } else {
+              const b = (u - 0.86) / 0.14;
+              // Crisp micro-bounce upon slapping flat
+              nextAngle = dom.targetAngle - Math.sin(b * Math.PI) * 0.032;
+            }
+
+            if (Math.abs(nextAngle - dom.angle) > 0.0002) {
+              dom.angle = nextAngle;
+              changed = true;
+            }
+
+            if (u >= 0.40) fallenCount++;
+            if (dom.isLeadIn) leadActiveTile = dom;
+          }
+
+          // Smoothly retract & vanish Stage 1 lead-in runway once camera cranes up
+          if (dom.isLeadIn && vanishMix > 0) {
+            const nextSink = -vanishMix * 4.2;
+            const nextScale = Math.max(0.0001, 1.0 - smoothstep(0.45, 1.0, vanishMix));
+            if (Math.abs(nextSink - dom.sinkY) > 0.001 || Math.abs(nextScale - dom.scaleVal) > 0.001) {
+              dom.sinkY = nextSink;
+              dom.scaleVal = nextScale;
+              changed = true;
+            }
+          }
+
+          if (changed) {
+            updateDominoInstance(dom);
+            anyMatrixDirty = true;
+          }
+        }
+
+        if (anyMatrixDirty) {
+          bodyInstanced.instanceMatrix.needsUpdate = true;
+          faceInstanced.instanceMatrix.needsUpdate = true;
+          if (faceInstanced.instanceColor) faceInstanced.instanceColor.needsUpdate = true;
+        }
+
+        // Dispatch randomized, spatially panned domino clacks with micro-jitter for parallel hits
+        if (frameHits.length > 0) {
+          const maxVoices = Math.min(3, frameHits.length);
+          for (let v = 0; v < maxVoices; v++) {
+            const pick = frameHits[Math.floor((v / maxVoices) * frameHits.length)];
+            tmpVec3.set(pick.x, 0.5, pick.z).project(camera);
+            const jitter = v === 0 ? 0 : (0.0015 + Math.random() * 0.0035) * v;
+            audio.playDominoClack(tmpVec3.x * 0.82, frameHits.length, jitter);
+          }
+        }
+
+        // Update Brute-Force Progress HUD strictly from fallen tile ratio
+        const progress = fallenCount / dominoes.length;
+        updateBruteForceHUD(progress, nowSec);
+
+        // --- TWO-STAGE CAMERA CHOREOGRAPHY ---
+        // Stage 1 (t < SPLIT_TIME): Intense low-angle chase trailing behind-and-to-side
+        // Stage 2 (t >= SPLIT_TIME): Smooth crane upward into dead-center 90° top-down reveal
+        const craneMix = smoothstep(SPLIT_TIME - 0.15, SPLIT_TIME + 3.45, elapsed);
+
+        // Smoothly fade dark 3D studio floor to transparent as we crane overhead
+        const floorFade = 1.0 - smoothstep(0.58, 0.96, craneMix);
+        floorMat.opacity = floorFade;
+        floorMesh.visible = floorFade > 0.005;
+
+        // Stage 1 Low-Angle Chase Target
+        const sideX = -leadActiveTile.dirZ;
+        const sideZ = leadActiveTile.dirX;
+        const chasePos = new THREE.Vector3(
+          leadActiveTile.x - leadActiveTile.dirX * 6.4 + sideX * 3.8,
+          3.15,
+          leadActiveTile.z - leadActiveTile.dirZ * 6.4 + sideZ * 3.8
+        );
+        const chaseLook = new THREE.Vector3(
+          leadActiveTile.x + leadActiveTile.dirX * 7.2,
+          0.75,
+          leadActiveTile.z + leadActiveTile.dirZ * 7.2
+        );
+
+        // Stage 2 Centered 90° Top-Down Target (directly above origin, up = (0, 0, -1))
+        const topHeight = getTopDownHeight();
+        const topPos = new THREE.Vector3(0, topHeight, 0);
+        const topLook = new THREE.Vector3(0, 0, 0);
+
+        // High-arc smooth cubic crane curve
+        const posBlend = craneMix * craneMix * (3 - 2 * craneMix);
+        const targetPos = new THREE.Vector3().lerpVectors(chasePos, topPos, posBlend);
+        // Add subtle cinematic upward crane lift in the middle of the zoom-out
+        targetPos.y += Math.sin(craneMix * Math.PI) * 10.5;
+
+        const targetLook = new THREE.Vector3().lerpVectors(chaseLook, topLook, posBlend);
+        const targetUp = new THREE.Vector3(0, 1 - posBlend, -posBlend).normalize();
+
+        // Spring-damped smooth tracking
+        const damping = ease(craneMix > 0.02 ? 0.085 : 0.105);
+        camPosCur.lerp(targetPos, damping);
+        camLookCur.lerp(targetLook, damping);
+        camUpCur.lerp(targetUp, damping).normalize();
+
+        camera.up.copy(camUpCur);
+        camera.position.copy(camPosCur);
+        camera.lookAt(camLookCur);
+
+        // Trigger Completion & Halftone Square-Grid Ripple the exact moment the final tile lands
+        if (elapsed >= totalCascadeEnd) {
+          state = 'COMPLETE';
+          completeSec = nowSec;
+          document.body.className = 'complete';
+          updateBruteForceHUD(1.0, nowSec);
+
+          // Snap camera cleanly into exact 90° top-down center & hide floor completely
+          floorMat.opacity = 0;
+          floorMesh.visible = false;
+
+          // Ensure every logo tile is locked flat pure-white and every lead-in tile is hidden
+          for (let i = 0; i < dominoes.length; i++) {
+            const d = dominoes[i];
+            if (d.isLeadIn) {
+              d.sinkY = -5;
+              d.scaleVal = 0.0001;
+            } else {
+              d.angle = d.targetAngle;
+            }
+            updateDominoInstance(d);
+          }
+          bodyInstanced.instanceMatrix.needsUpdate = true;
+          faceInstanced.instanceMatrix.needsUpdate = true;
+          if (faceInstanced.instanceColor) faceInstanced.instanceColor.needsUpdate = true;
+
+          audio.playCompletionPulse();
+          rippleEngine.trigger(nowSec, computeLogoDiamondScreenRadius());
+        }
+      } else if (state === 'COMPLETE') {
+        // Keep 3D camera locked smoothly at centered 90° top-down on resize
+        const topHeight = getTopDownHeight();
+        camPosCur.lerp(new THREE.Vector3(0, topHeight, 0), ease(0.14));
+        camLookCur.lerp(new THREE.Vector3(0, 0, 0), ease(0.14));
+        camUpCur.lerp(new THREE.Vector3(0, 0, -1), ease(0.14)).normalize();
+
+        camera.up.copy(camUpCur);
+        camera.position.copy(camPosCur);
+        camera.lookAt(camLookCur);
+
+        // Exit: logo tiles drop away from the centre outward while the ripple opens like an iris.
+        // It ends on pure black, which is exactly where the portals begin.
+        const out = (nowSec - completeSec - HOLD) / EXIT;
+        if (out > 0 && parent !== window) {
+          document.body.className = 'leaving';
+          exitMix = Math.min(1, out);
+          let hits = 0;
+          for (let i = 0; i < dominoes.length; i++) {
+            const d = dominoes[i];
+            if (d.isLeadIn || d.scaleVal <= 0.0001) continue;
+            const far = Math.hypot(d.x, d.z) / LOGO_DIAG_HALF;
+            const k = smoothstep(far * 0.6, far * 0.6 + 0.28, exitMix);
+            if (k <= 0) continue;
+            if (d.soundPlayed) { d.soundPlayed = false; hits++; }
+            d.scaleVal = Math.max(0.0001, 1 - k);
+            d.angle = d.targetAngle * (1 - k * 0.6);
+            updateDominoInstance(d);
+          }
+          if (hits) audio.playDominoClack((Math.random() - 0.5) * 0.8, hits * 3, 0);
+          bodyInstanced.instanceMatrix.needsUpdate = true;
+          faceInstanced.instanceMatrix.needsUpdate = true;
+          faceInstanced.instanceColor.needsUpdate = true;
+          rippleEngine.eraseRadius = Math.pow(exitMix, 1.5) * Math.hypot(window.innerWidth, window.innerHeight) * 0.56;
+          if (out >= 1.08) { paused = true; rippleEngine.reset(); post('done'); }
+        }
+
+        // Render continuous concentric halftone square-grid ripple behind the stark white logo
+        rippleEngine.render(nowSec);
+      }
+
+      // Keep depth precise when the camera is far away (stops grey stripes on phones)
+      camera.near = Math.max(0.2, (camera.position.y - 10) * 0.3);
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+    }
+
+    /* =========================================================================
+       5. EVENT LISTENERS & RESPONSIVE RESIZE HANDLING
+    ========================================================================= */
+    initiateBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startCascade();
+    });
+
+    threeCanvas.addEventListener('click', () => {
+      if (state === 'STANDBY') startCascade();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (state === 'STANDBY' && (e.code === 'Space' || e.code === 'Enter')) {
+        e.preventDefault();
+        startCascade();
+      }
+    });
+
+    soundBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.init();
+      audio.setMuted(!audio.muted);
+      soundBtn.textContent = audio.muted ? 'SOUND: OFF' : 'SOUND: ON';
+    });
+
+    replayBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.init();
+      resetIntro(true);
+    });
+
+    window.addEventListener('resize', () => {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      rippleEngine.resize();
+      rippleEngine.diamondClearRadius = computeLogoDiamondScreenRadius();
+    });
+
+    window.addEventListener('load', () => {
+      initThree();
+      animate();
+    });
+  })();
+  </script>
+</body>
+</html>
